@@ -225,20 +225,21 @@ describe('API handlers integration', () => {
   });
 
   it('ingests native Sonarr and Radarr webhooks with rich metadata', async () => {
+    const sonarrPayload = {
+      eventType: 'Download',
+      series: {
+        title: 'The Last of Us',
+        tvdbId: 392256,
+        imdbId: 'tt3581920',
+        images: [{ coverType: 'poster', remoteUrl: 'https://art.example.com/tlou.jpg' }],
+      },
+      episodes: [{ seasonNumber: 1, episodeNumber: 1, title: 'When You\'re Lost in the Darkness' }],
+      episodeFile: { quality: 'WEBDL-1080p', size: 2147483648, releaseGroup: 'NTb' },
+    };
     const sonarrRes = await fetch(`${baseUrl}/api/webhooks/sonarr`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        eventType: 'Download',
-        series: {
-          title: 'The Last of Us',
-          tvdbId: 392256,
-          imdbId: 'tt3581920',
-          images: [{ coverType: 'poster', remoteUrl: 'https://art.example.com/tlou.jpg' }],
-        },
-        episodes: [{ seasonNumber: 1, episodeNumber: 1, title: 'When You\'re Lost in the Darkness' }],
-        episodeFile: { quality: 'WEBDL-1080p', size: 2147483648, releaseGroup: 'NTb' },
-      }),
+      body: JSON.stringify(sonarrPayload),
     });
     expect(sonarrRes.status).toBe(200);
     const sonarrMsg = await sonarrRes.json();
@@ -246,6 +247,7 @@ describe('API handlers integration', () => {
     expect(sonarrMsg.metadata?.seriesName).toBe('The Last of Us');
     expect(sonarrMsg.metadata?.poster).toBe('https://art.example.com/tlou.jpg');
     expect(sonarrMsg.metadata?.imdbId).toBe('tt3581920');
+    expect(sonarrMsg.metadata?.rawPayload).toEqual(sonarrPayload);
 
     const radarrRes = await fetch(`${baseUrl}/api/webhooks/radarr`, {
       method: 'POST',
@@ -406,19 +408,20 @@ describe('API handlers integration', () => {
       body: JSON.stringify({ topic: 'portabase', message: 'Unauthorized' }),
     })).status).toBe(401);
 
+    const rootBody = {
+      topic: 'Portabase',
+      title: 'Backup Notification',
+      message: 'Backup failed\n\nDetails:\n- databaseName: prod-pg',
+      priority: 5,
+      tags: ['floppy_disk', 'rotating_light'],
+    };
     const rootRes = await fetch(`${baseUrl}/api`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         'Authorization': 'Bearer root-secret',
       },
-      body: JSON.stringify({
-        topic: 'Portabase',
-        title: 'Backup Notification',
-        message: 'Backup failed\n\nDetails:\n- databaseName: prod-pg',
-        priority: 5,
-        tags: ['floppy_disk', 'rotating_light'],
-      }),
+      body: JSON.stringify(rootBody),
     });
     expect(rootRes.status).toBe(200);
     const rootMsg = await rootRes.json();
@@ -426,19 +429,21 @@ describe('API handlers integration', () => {
     expect(rootMsg.title).toBe('Backup Notification');
     expect(rootMsg.priority).toBe(5);
     expect(rootMsg.tags).toEqual(['floppy_disk', 'rotating_light']);
+    expect(rootMsg.metadata?.rawPayload).toEqual(rootBody);
   });
 
   it('ingests native Shelfmark webhooks and supports POST / root Apprise ntfy publish', async () => {
+    const completePayload = {
+      version: '1.0',
+      title: 'Download Complete',
+      message: '"Dune" by Frank Herbert downloaded successfully.',
+      attachments: [],
+      type: 'success',
+    };
     const completeRes = await fetch(`${baseUrl}/api/webhooks/shelfmark`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        version: '1.0',
-        title: 'Download Complete',
-        message: '"Dune" by Frank Herbert downloaded successfully.',
-        attachments: [],
-        type: 'success',
-      }),
+      body: JSON.stringify(completePayload),
     });
     expect(completeRes.status).toBe(200);
     const completeMsg = await completeRes.json();
@@ -451,6 +456,7 @@ describe('API handlers integration', () => {
       bookTitle: 'Dune',
       author: 'Frank Herbert',
       status: 'completed',
+      rawPayload: completePayload,
     });
 
     const failedRes = await fetch(`${baseUrl}/api/webhooks/shelfmark`, {

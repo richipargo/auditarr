@@ -90,6 +90,8 @@ export const richMetadataSchema = z.object({
   filename: z.string().optional(),
   line: z.string().optional(),
   timestamp: z.string().optional(),
+
+  rawPayload: z.record(z.string(), z.unknown()).optional(),
 });
 
 // Message metadata schema (for incoming messages)

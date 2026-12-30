@@ -4,6 +4,8 @@ import { getHeader, getQuery, setHeader, setResponseStatus } from 'h3';
 import type { MessageMetadata, RichMetadata } from '../schemas/message';
 
 export const MAX_BODY_BYTES = 1024 * 1024; // 1 MB
+export const MAX_RAW_PAYLOAD_BYTES = 128 * 1024; // 128 KB
+const MAX_RAW_PAYLOAD_PREVIEW_CHARS = 65536;
 const TOPIC_PATTERN = /^[a-z0-9._-]{1,100}$/;
 const DATE_ONLY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -73,6 +75,19 @@ function extractRecordString(obj: Record<string, unknown>, keys: string[]): stri
     if (val !== undefined) return val;
   }
   return undefined;
+}
+
+export function normalizeRawPayload(payload: Record<string, unknown>): Record<string, unknown> {
+  const serialized = JSON.stringify(payload);
+  const byteLength = Buffer.byteLength(serialized, 'utf8');
+  if (byteLength <= MAX_RAW_PAYLOAD_BYTES) {
+    return payload;
+  }
+  return {
+    _truncated: true,
+    _originalBytes: byteLength,
+    preview: serialized.slice(0, MAX_RAW_PAYLOAD_PREVIEW_CHARS),
+  };
 }
 
 export function extractMetadataFromRequest(
@@ -251,6 +266,10 @@ export function extractMetadataFromRequest(
   setRich('tvdb', ['x-tvdb', 'tvdb']);
   setRich('traktId', ['x-traktid', 'x-trakt-id', 'traktid', 'trakt-id']);
   setRich('trakt', ['x-trakt', 'trakt']);
+
+  if (jsonBody) {
+    richMetadata.rawPayload = normalizeRawPayload(jsonBody);
+  }
 
   if (Object.keys(richMetadata).length > 0) {
     metadata.metadata = richMetadata;

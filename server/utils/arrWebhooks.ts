@@ -1,5 +1,5 @@
 import type { MessageMetadata, RichMetadata } from '../schemas/message';
-import { normalizeTopic } from './ntfy';
+import { normalizeRawPayload, normalizeTopic } from './ntfy';
 
 export interface ParsedWebhook {
   topic: string;
@@ -1033,11 +1033,19 @@ function extractShelfmarkWebhook(topic: string, payload: JsonRecord): ParsedWebh
 
 export function parseArrWebhook(source: string, payload: JsonRecord): ParsedWebhook {
   const topic = normalizeTopic(source);
-  if (topic === 'sonarr') return extractSonarrWebhook(topic, payload);
-  if (topic === 'radarr') return extractRadarrWebhook(topic, payload);
-  if (topic === 'prowlarr') return extractProwlarrWebhook(topic, payload);
-  if (topic === 'zerobyte') return extractZerobyteWebhook(topic, payload);
-  if (topic === 'portabase') return extractPortabaseWebhook(topic, payload);
-  if (topic === 'shelfmark') return extractShelfmarkWebhook(topic, payload);
-  return extractGenericWebhook(topic, payload);
+  let parsed: ParsedWebhook;
+  if (topic === 'sonarr') parsed = extractSonarrWebhook(topic, payload);
+  else if (topic === 'radarr') parsed = extractRadarrWebhook(topic, payload);
+  else if (topic === 'prowlarr') parsed = extractProwlarrWebhook(topic, payload);
+  else if (topic === 'zerobyte') parsed = extractZerobyteWebhook(topic, payload);
+  else if (topic === 'portabase') parsed = extractPortabaseWebhook(topic, payload);
+  else if (topic === 'shelfmark') parsed = extractShelfmarkWebhook(topic, payload);
+  else parsed = extractGenericWebhook(topic, payload);
+
+  parsed.metadata.metadata = {
+    ...parsed.metadata.metadata,
+    rawPayload: normalizeRawPayload(payload),
+  };
+
+  return parsed;
 }

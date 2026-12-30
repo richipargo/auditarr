@@ -241,6 +241,50 @@ describe('MessageModal', () => {
     expect((await screen.findAllByText('alice')).length).toBeGreaterThan(0);
   });
 
+  it('renders raw webhook JSON collapsed by default, expands on click, copies JSON, and hides empty Media Info', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    const originalClipboard = navigator.clipboard;
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+    });
+
+    const rawPayload = {
+      eventType: 'Download',
+      nested: { debugFlag: true },
+    };
+
+    try {
+      renderModal({
+        topic: 'sonarr',
+        metadata: { rawPayload },
+      });
+
+      const trigger = await screen.findByRole('button', { name: /Raw JSON Payload/i });
+      expect(trigger.getAttribute('aria-expanded')).toBe('false');
+      expect(screen.queryByText('Media Info')).toBeNull();
+      expect(screen.queryByText(/"debugFlag": true/)).toBeNull();
+
+      await fireEvent.click(trigger);
+
+      expect(trigger.getAttribute('aria-expanded')).toBe('true');
+      expect(await screen.findByText(/"debugFlag": true/)).toBeTruthy();
+
+      const copyJsonBtn = await screen.findByRole('button', { name: 'Copy JSON' });
+      await fireEvent.click(copyJsonBtn);
+
+      expect(writeText).toHaveBeenCalledTimes(1);
+      expect(writeText).toHaveBeenCalledWith(JSON.stringify(rawPayload, null, 2));
+      expect(await screen.findByRole('button', { name: 'Copied' })).toBeTruthy();
+    }
+    finally {
+      Object.defineProperty(navigator, 'clipboard', {
+        value: originalClipboard,
+        configurable: true,
+      });
+    }
+  });
+
   it('uses a scrollable modal body with pinned header and footer and copies message text', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     const originalClipboard = navigator.clipboard;

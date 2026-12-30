@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { formatBytes, parseArrWebhook } from '../../server/utils/arrWebhooks';
+import { MAX_RAW_PAYLOAD_BYTES, normalizeRawPayload } from '../../server/utils/ntfy';
 import { messageMetadataSchema } from '../../server/schemas/message';
 
 describe('formatBytes', () => {
@@ -608,5 +609,35 @@ describe('parseArrWebhook', () => {
       contentType: 'Audiobook',
     });
     expect(() => messageMetadataSchema.parse(structured.metadata)).not.toThrow();
+  });
+
+  it('preserves original webhook payloads under metadata.rawPayload and truncates oversized payloads', () => {
+    const sonarrPayload = {
+      eventType: 'Test',
+      instanceName: 'SonarrMain',
+      customNested: { flag: true, count: 3 },
+    };
+    const parsed = parseArrWebhook('sonarr', sonarrPayload);
+    expect(parsed.metadata.metadata?.rawPayload).toEqual(sonarrPayload);
+    expect(() => messageMetadataSchema.parse(parsed.metadata)).not.toThrow();
+
+    const shelfmarkPayload = {
+      version: '1.0',
+      title: 'Download Complete',
+      message: '"Dune" by Frank Herbert downloaded successfully.',
+      type: 'success',
+    };
+    const shelfmarkParsed = parseArrWebhook('shelfmark', shelfmarkPayload);
+    expect(shelfmarkParsed.metadata.metadata?.rawPayload).toEqual(shelfmarkPayload);
+
+    const oversized = {
+      eventType: 'Custom',
+      blob: 'a'.repeat(MAX_RAW_PAYLOAD_BYTES + 1024),
+    };
+    const normalized = normalizeRawPayload(oversized);
+    expect(normalized._truncated).toBe(true);
+    expect(Number(normalized._originalBytes)).toBeGreaterThan(MAX_RAW_PAYLOAD_BYTES);
+    expect(typeof normalized.preview).toBe('string');
+    expect((normalized.preview as string).length).toBe(65536);
   });
 });

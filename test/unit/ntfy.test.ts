@@ -77,6 +77,7 @@ describe('extractMetadataFromRequest', () => {
     expect(result.metadata?.fileName).toBe('movie.mkv');
     expect(result.metadata?.filename).toBeUndefined();
     expect(result.metadata?.imdbId).toBe('tt0111161');
+    expect(result.metadata?.rawPayload).toBeUndefined();
   });
 
   it('extracts ntfy JSON body fields including poster and metadata', () => {
@@ -98,6 +99,7 @@ describe('extractMetadataFromRequest', () => {
     expect(result.tags).toEqual(['movie', '4k']);
     expect(result.metadata?.poster).toBe('https://example.com/poster.jpg');
     expect(result.metadata?.customFormatScore).toBe(0);
+    expect(result.metadata?.rawPayload).toEqual(jsonBody);
   });
 
   it('throws RequestValidationError on malformed or non-array actions JSON', () => {

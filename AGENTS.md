@@ -53,7 +53,7 @@ Note: set `NUXT_TELEMETRY_DISABLED=1` in non-interactive shells if `nuxt prepare
 
 - `server/schemas/message.ts`: Zod v4 schemas including `messageFiltersSchema` (`priority`, `minPriority`, `tag`, `topic`, `search`, `startDate`, `endDate`, `limit`, `offset`), `exportQuerySchema`, `deleteMessagesQuerySchema`, `deleteMessagesBodySchema`, `healthResponseSchema`, `tagsArraySchema`, and `messagesPageSchema`.
 - `server/utils/messages.ts`: DB row -> `MessageResponse` mapper.
-- `server/utils/ntfy.ts`: topic normalization, strict priority parsing, case-insensitive header/query/JSON extraction, inclusive UTC date bounds, Bearer/Basic/query auth, `verifyOptionalReadAuth`, and `sendUnauthorized`.
+- `server/utils/ntfy.ts`: topic normalization, strict priority parsing, case-insensitive header/query/JSON extraction (saving incoming JSON bodies under `metadata.rawPayload`, capped at 128 KB via `normalizeRawPayload`), inclusive UTC date bounds, Bearer/Basic/query auth, `verifyOptionalReadAuth`, and `sendUnauthorized`.
 - `server/utils/filters.ts`: shared Drizzle SQL filter builder (`json_valid` + `json_each` exact tag matching).
 - `server/utils/eventBus.ts`: in-memory pub/sub broker for SSE `message` and `deleted` events.
 - `server/utils/relay.ts`: optional upstream ntfy forwarding with `X-AuditArr-Relayed: 1` loop guard and timeout handling.
@@ -82,7 +82,7 @@ All handlers import H3 helpers explicitly from `'h3'` for direct Node-environmen
 - `app/app.vue`: `UHeader` (`#title`, `#body`), `UMain`, `UColorModeButton`.
 - `app/utils/topicIcons.ts`: icon mappings and strictly semantic Nuxt UI v4 `TopicColor` values.
 - `app/components/MessageTable.vue`: typed `TableColumn<MessageResponse>[]` with `UTable`.
-- `app/components/MessageModal.vue`: rich media info, external links, working image error filtering, interactive `http` actions, and two-step inline Delete confirmation.
+- `app/components/MessageModal.vue`: rich media/book/backup/event info, external links, working image error filtering, interactive `http` actions, collapsible **Raw JSON Payload** debug viewer with copy, and two-step inline Delete confirmation.
 - `app/utils/api.ts` & `app/composables/useMessages.ts`: Zod-validated API client, tag loading, out-of-order response guard, single/bulk deletion helpers.
 - `app/pages/messages.vue`: topic/priority/tag/search/date filters with URL query sync, debounced search, SSE live toggle + manual refresh, Export JSON/CSV dropdown, Clear topic confirmation, error alert with retry, and `UPagination`.
 

@@ -13,7 +13,7 @@
 ## Features
 
 - **ntfy.sh-compatible ingestion** - Accepts headers, query parameters (including Sonarr's built-in ntfy provider), JSON bodies on `/api/{topic}`, and standard ntfy root JSON publishing on `POST /api` (Portabase's ntfy channel) and `POST /` (Apprise `ntfy://` / `ntfys://` clients such as Shelfmark)
-- **Native webhooks** - Dedicated `/api/webhooks/sonarr`, `/api/webhooks/radarr`, `/api/webhooks/prowlarr`, `/api/webhooks/zerobyte`, `/api/webhooks/portabase`, `/api/webhooks/shelfmark`, and generic webhook endpoints extracting quality, size, release group, custom formats, indexer categories/flags, posters/fanart, IMDb/TMDb/TVDb links, backup summaries, database/audit events, and book request metadata automatically
+- **Native webhooks** - Dedicated `/api/webhooks/sonarr`, `/api/webhooks/radarr`, `/api/webhooks/prowlarr`, `/api/webhooks/zerobyte`, `/api/webhooks/portabase`, `/api/webhooks/shelfmark`, and generic webhook endpoints extracting quality, size, release group, custom formats, indexer categories/flags, posters/fanart, IMDb/TMDb/TVDb links, backup summaries, database/audit events, and book request metadata automatically, while preserving the original JSON payload under `metadata.rawPayload` (capped at 128 KB with truncation fallback) for collapsible inspection in the message modal
 - **Persistent SQLite storage** - Powered by NuxtHub (`@nuxthub/core`), Drizzle ORM, and `@libsql/client` with WAL mode enabled
 - **Search, filter & URL-synced views** - Filter by topic, priority, exact tag, full-text search, and inclusive date range with pagination and shareable URLs
 - **Live SSE updates** - Real-time notifications in the dashboard via `/api/stream` with pause/resume toggle and manual refresh

@@ -491,6 +491,55 @@
           </template>
         </div>
       </div>
+
+      <!-- Raw JSON Payload (debug) -->
+      <div
+        v-if="rawPayloadJson"
+        class="border-t border-default pt-4"
+      >
+        <UCollapsible v-model:open="rawPayloadOpen">
+          <UButton
+            color="neutral"
+            variant="ghost"
+            size="sm"
+            class="w-full justify-between px-3 py-2"
+            :aria-expanded="rawPayloadOpen"
+          >
+            <span class="flex items-center gap-2 text-xs font-semibold text-dimmed uppercase tracking-wider">
+              <UIcon name="i-heroicons-code-bracket" class="w-4 h-4 flex-shrink-0" />
+              Raw JSON Payload
+            </span>
+            <span class="flex items-center gap-2">
+              <UBadge color="neutral" variant="subtle" size="sm">
+                {{ rawPayloadKeyCount }} {{ rawPayloadKeyCount === 1 ? 'key' : 'keys' }}
+              </UBadge>
+              <UIcon
+                name="i-heroicons-chevron-down"
+                class="w-4 h-4 text-dimmed transition-transform duration-200"
+                :class="{ 'rotate-180': rawPayloadOpen }"
+              />
+            </span>
+          </UButton>
+
+          <template #content>
+            <div class="mt-2 rounded-md border border-default overflow-hidden">
+              <div class="flex items-center justify-between gap-2 px-3 py-1.5 border-b border-default bg-elevated/40">
+                <span class="text-xs text-muted font-mono">application/json</span>
+                <UButton
+                  color="neutral"
+                  variant="ghost"
+                  size="xs"
+                  :icon="copiedRawJson ? 'i-heroicons-check' : 'i-heroicons-clipboard-document'"
+                  @click="copyRawJson"
+                >
+                  {{ copiedRawJson ? 'Copied' : 'Copy JSON' }}
+                </UButton>
+              </div>
+              <pre class="max-h-72 overflow-auto p-3 text-xs font-mono leading-relaxed text-default bg-elevated/70"><code>{{ rawPayloadJson }}</code></pre>
+            </div>
+          </template>
+        </UCollapsible>
+      </div>
     </template>
 
     <template #footer>
@@ -567,7 +616,10 @@ const failedImages = ref<Set<string>>(new Set());
 const runningActionIndex = ref<number | null>(null);
 const confirmingDelete = ref(false);
 const copied = ref(false);
+const rawPayloadOpen = ref(false);
+const copiedRawJson = ref(false);
 let copyResetTimer: ReturnType<typeof setTimeout> | undefined;
+let copyRawJsonResetTimer: ReturnType<typeof setTimeout> | undefined;
 
 const clearCopiedState = () => {
   if (copyResetTimer) {
@@ -577,22 +629,35 @@ const clearCopiedState = () => {
   copied.value = false;
 };
 
+const clearCopiedRawJsonState = () => {
+  if (copyRawJsonResetTimer) {
+    clearTimeout(copyRawJsonResetTimer);
+    copyRawJsonResetTimer = undefined;
+  }
+  copiedRawJson.value = false;
+};
+
 watch(() => props.message.id, () => {
   failedImages.value = new Set();
   runningActionIndex.value = null;
   confirmingDelete.value = false;
+  rawPayloadOpen.value = false;
   clearCopiedState();
+  clearCopiedRawJsonState();
 });
 
 watch(() => props.modelValue, (open) => {
   if (!open) {
     confirmingDelete.value = false;
+    rawPayloadOpen.value = false;
     clearCopiedState();
+    clearCopiedRawJsonState();
   }
 });
 
 onUnmounted(() => {
   clearCopiedState();
+  clearCopiedRawJsonState();
 });
 
 const modalUi = computed(() => ({
@@ -628,6 +693,42 @@ const copyMessage = async () => {
   }
 };
 
+const rawPayloadJson = computed(() => {
+  const raw = props.message.metadata?.rawPayload;
+  if (!raw || typeof raw !== 'object') return '';
+  return JSON.stringify(raw, null, 2);
+});
+
+const rawPayloadKeyCount = computed(() => {
+  const raw = props.message.metadata?.rawPayload;
+  if (!raw || typeof raw !== 'object') return 0;
+  return Object.keys(raw).length;
+});
+
+const copyRawJson = async () => {
+  if (!rawPayloadJson.value) return;
+  try {
+    await navigator.clipboard.writeText(rawPayloadJson.value);
+    clearCopiedRawJsonState();
+    copiedRawJson.value = true;
+    copyRawJsonResetTimer = setTimeout(() => {
+      copiedRawJson.value = false;
+      copyRawJsonResetTimer = undefined;
+    }, 2000);
+    toast.add({
+      title: 'Raw JSON copied',
+      color: 'success',
+    });
+  }
+  catch {
+    toast.add({
+      title: 'Failed to copy JSON',
+      description: 'Clipboard is unavailable in this browser context',
+      color: 'error',
+    });
+  }
+};
+
 const confirmDelete = () => {
   confirmingDelete.value = false;
   emit('delete', props.message.id);
@@ -635,7 +736,8 @@ const confirmDelete = () => {
 
 const hasRichMetadata = computed(() => {
   const metadata = props.message.metadata;
-  return Boolean(metadata && Object.keys(metadata).length > 0);
+  if (!metadata) return false;
+  return Object.keys(metadata).some(key => key !== 'rawPayload');
 });
 
 const metadataSectionTitle = computed(() => {
