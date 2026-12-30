@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.0](https://github.com/richipargo/auditarr/compare/v1.1.0...v1.2.0) (2026-12-30)
+
+
+### Features
+
+* **ui:** redesign frontend with Swiss Ops hairline ledger theme ([12f120c](https://github.com/richipargo/auditarr/commit/12f120c82916c30f8ccbf49dbc59fd8acc75f22f))
+
 ## [1.1.0](https://github.com/richipargo/auditarr/compare/v1.0.0...v1.1.0) (2026-12-30)
 
 
