@@ -1,504 +1,513 @@
 <template>
-  <UModal v-model:open="isOpen" class="w-full max-w-2xl">
-    <template #content>
-      <UCard class="p-0 overflow-hidden">
-        <!-- Header -->
-        <template #header>
-          <div class="flex items-start justify-between gap-4">
-            <div class="flex-1 min-w-0">
-              <div class="flex items-center gap-3 mb-2">
-                <UIcon
-                  :name="getTopicIcon(message.topic)"
-                  class="w-6 h-6 text-dimmed flex-shrink-0"
-                />
-                <UBadge
-                  :color="getTopicColor(message.topic)"
-                  variant="soft"
-                  size="sm"
-                >
-                  {{ message.topic }}
-                </UBadge>
-                <UBadge
-                  v-if="message.priority !== 3"
-                  :color="getPriorityBadgeColor(message.priority)"
-                  variant="soft"
-                  size="sm"
-                >
-                  {{ getPriorityLabel(message.priority) }}
-                </UBadge>
-              </div>
-              <h3 class="text-lg font-semibold text-highlighted truncate">
-                {{ message.title || 'Untitled Message' }}
-              </h3>
-              <p class="text-sm text-muted mt-1">
-                {{ formatDate(message.time) }}
-              </p>
-            </div>
-            <UButton
-              color="neutral"
-              variant="ghost"
-              icon="i-heroicons-x-mark"
-              aria-label="Close modal"
-              class="flex-shrink-0"
-              @click="isOpen = false"
-            />
-          </div>
-        </template>
-
-        <!-- Priority indicator -->
-        <div
-          :class="[getPriorityColor(message.priority), 'h-0.5']"
+  <UModal v-model:open="isOpen" :ui="modalUi">
+    <template #title>
+      <span class="flex flex-wrap items-center gap-2 mb-2">
+        <UIcon
+          :name="getTopicIcon(message.topic)"
+          class="w-5 h-5 text-dimmed flex-shrink-0"
         />
+        <UBadge
+          :color="getTopicColor(message.topic)"
+          variant="soft"
+          size="sm"
+        >
+          {{ message.topic }}
+        </UBadge>
+        <UBadge
+          v-if="message.priority !== 3"
+          :color="getPriorityBadgeColor(message.priority)"
+          variant="soft"
+          size="sm"
+        >
+          {{ getPriorityLabel(message.priority) }}
+        </UBadge>
+      </span>
+      <span class="block text-lg font-semibold text-highlighted leading-snug break-words">
+        {{ message.title || 'Untitled Message' }}
+      </span>
+    </template>
 
-        <!-- Content -->
-        <div class="p-6 space-y-6">
-          <!-- Message -->
-          <div class="prose dark:prose-invert max-w-none text-base">
-            <p class="text-default whitespace-pre-wrap">
-              {{ message.message }}
-            </p>
-          </div>
+    <template #description>
+      {{ formatDate(message.time) }}
+    </template>
 
-          <!-- Images -->
-          <div v-if="extractedImages.length > 0" class="border-t border-muted pt-4">
-            <h4 class="text-sm font-semibold text-dimmed uppercase tracking-wider mb-3">
-              Images
-            </h4>
-            <div class="flex flex-wrap gap-4">
-              <img
-                v-for="img in extractedImages"
-                :key="img"
-                :src="img"
-                :alt="message.title || 'Notification image'"
-                class="max-w-48 max-h-48 rounded-lg border border-muted object-contain"
-                @error="handleImageError(img)"
-              >
-            </div>
-          </div>
+    <template #close>
+      <UButton
+        color="neutral"
+        variant="ghost"
+        icon="i-heroicons-x-mark"
+        aria-label="Close modal"
+        class="absolute top-4 end-4"
+      />
+    </template>
 
-          <!-- External Links -->
-          <div v-if="extractedLinks.length > 0" class="border-t border-muted pt-4">
-            <h4 class="text-sm font-semibold text-dimmed uppercase tracking-wider mb-3">
-              Links
-            </h4>
-            <div class="flex flex-wrap gap-2">
-              <UButton
-                v-for="(link, idx) in extractedLinks"
-                :key="idx"
-                :to="link.url"
-                target="_blank"
-                variant="outline"
-                size="sm"
-                icon="i-heroicons-arrow-top-right-on-square"
-              >
-                {{ link.label }}
-              </UButton>
-            </div>
-          </div>
+    <template #body>
+      <!-- Message body -->
+      <div class="rounded-md bg-elevated/60 ring ring-default/60 p-4">
+        <p class="text-sm leading-relaxed text-default whitespace-pre-wrap break-words">
+          {{ message.message }}
+        </p>
+      </div>
 
-          <!-- Tags -->
-          <div v-if="message.tags?.length" class="border-t border-muted pt-4">
-            <h4 class="text-sm font-semibold text-dimmed uppercase tracking-wider mb-3">
-              Tags
-            </h4>
-            <div class="flex flex-wrap gap-2">
-              <UBadge
-                v-for="tag in message.tags"
-                :key="tag"
-                color="neutral"
-                variant="subtle"
-                size="sm"
-              >
-                {{ tag }}
-              </UBadge>
-            </div>
-          </div>
-
-          <!-- Metadata -->
-          <div class="border-t border-muted pt-4">
-            <h4 class="text-sm font-semibold text-dimmed uppercase tracking-wider mb-3">
-              Details
-            </h4>
-            <dl class="grid grid-cols-2 gap-4 text-sm">
-              <div>
-                <dt class="text-sm text-muted">Message ID</dt>
-                <dd class="font-mono text-sm text-highlighted mt-1 truncate">
-                  {{ message.id }}
-                </dd>
-              </div>
-              <div>
-                <dt class="text-sm text-muted">Priority</dt>
-                <dd class="text-sm text-highlighted mt-1">
-                  {{ getPriorityLabel(message.priority) }} ({{ message.priority }}/5)
-                </dd>
-              </div>
-              <div>
-                <dt class="text-sm text-muted">Topic</dt>
-                <dd class="text-sm text-highlighted mt-1">
-                  {{ message.topic }}
-                </dd>
-              </div>
-              <div>
-                <dt class="text-sm text-muted">Sent</dt>
-                <dd class="text-sm text-highlighted mt-1">
-                  {{ new Date(message.time).toLocaleString() }}
-                </dd>
-              </div>
-            </dl>
-          </div>
-
-          <!-- Rich Metadata (Radarr/Sonarr/Prowlarr/Zerobyte/Portabase) -->
-          <div
-            v-if="hasRichMetadata"
-            class="border-t border-muted pt-4"
+      <!-- Images -->
+      <div v-if="extractedImages.length > 0" class="border-t border-default pt-4">
+        <h4 class="text-xs font-semibold text-dimmed uppercase tracking-wider mb-3">
+          Images
+        </h4>
+        <div class="flex flex-wrap gap-3">
+          <a
+            v-for="img in extractedImages"
+            :key="img"
+            :href="img"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="block rounded-lg border border-default overflow-hidden transition-all hover:ring-2 hover:ring-primary/50"
           >
-            <h4 class="text-sm font-semibold text-dimmed uppercase tracking-wider mb-3">
-              {{ metadataSectionTitle }}
-            </h4>
-            <dl class="grid grid-cols-2 gap-4 text-sm">
-              <div v-if="message.metadata?.quality">
-                <dt class="text-muted">Quality</dt>
-                <dd class="text-sm text-highlighted mt-1">
-                  {{ message.metadata.quality }}
-                </dd>
-              </div>
-
-              <div v-if="message.metadata?.size">
-                <dt class="text-muted">Size</dt>
-                <dd class="text-sm text-highlighted mt-1">
-                  {{ message.metadata.size }}
-                </dd>
-              </div>
-
-              <div v-if="message.metadata?.releaseGroup">
-                <dt class="text-muted">Release Group</dt>
-                <dd class="text-sm text-highlighted mt-1">
-                  {{ message.metadata.releaseGroup }}
-                </dd>
-              </div>
-
-              <div v-if="message.metadata?.indexer">
-                <dt class="text-muted">Indexer</dt>
-                <dd class="text-sm text-highlighted mt-1">
-                  {{ message.metadata.indexer }}
-                </dd>
-              </div>
-
-              <div v-if="message.metadata?.downloadClient">
-                <dt class="text-muted">Download Client</dt>
-                <dd class="text-sm text-highlighted mt-1">
-                  {{ message.metadata.downloadClient }}
-                </dd>
-              </div>
-
-              <div v-if="message.metadata?.source">
-                <dt class="text-muted">Source</dt>
-                <dd class="text-sm text-highlighted mt-1">
-                  {{ message.metadata.source }}
-                </dd>
-              </div>
-
-              <div v-if="message.metadata?.seriesName">
-                <dt class="text-muted">Series</dt>
-                <dd class="text-sm text-highlighted mt-1">
-                  {{ message.metadata.seriesName }}
-                </dd>
-              </div>
-
-              <div v-if="message.metadata?.episodeTitle">
-                <dt class="text-muted">Episode</dt>
-                <dd class="text-sm text-highlighted mt-1">
-                  {{ message.metadata.episodeTitle }}
-                </dd>
-              </div>
-
-              <div v-if="formattedEpisodeNumber">
-                <dt class="text-muted">Episode #</dt>
-                <dd class="text-sm text-highlighted mt-1">
-                  {{ formattedEpisodeNumber }}
-                </dd>
-              </div>
-
-              <div v-if="message.metadata?.movieTitle">
-                <dt class="text-muted">Movie</dt>
-                <dd class="text-sm text-highlighted mt-1">
-                  {{ message.metadata.movieTitle }}
-                </dd>
-              </div>
-
-              <div v-if="message.metadata?.movieYear">
-                <dt class="text-muted">Year</dt>
-                <dd class="text-sm text-highlighted mt-1">
-                  {{ message.metadata.movieYear }}
-                </dd>
-              </div>
-
-              <div v-if="message.metadata?.customFormatScore !== undefined">
-                <dt class="text-muted">CF Score</dt>
-                <dd class="text-sm text-highlighted mt-1">
-                  {{ message.metadata.customFormatScore }}
-                </dd>
-              </div>
-
-              <div v-if="message.metadata?.fileName">
-                <dt class="text-muted">File Name</dt>
-                <dd class="font-mono text-sm text-highlighted mt-1 truncate">
-                  {{ message.metadata.fileName }}
-                </dd>
-              </div>
-
-              <div v-if="message.metadata?.categories?.length">
-                <dt class="text-muted">Categories</dt>
-                <dd class="text-sm text-highlighted mt-1">
-                  {{ message.metadata.categories.join(', ') }}
-                </dd>
-              </div>
-
-              <div v-if="message.metadata?.indexerFlags?.length">
-                <dt class="text-muted">Indexer Flags</dt>
-                <dd class="text-sm text-highlighted mt-1">
-                  {{ message.metadata.indexerFlags.join(', ') }}
-                </dd>
-              </div>
-
-              <div v-if="message.metadata?.genres?.length">
-                <dt class="text-muted">Genres</dt>
-                <dd class="text-sm text-highlighted mt-1">
-                  {{ message.metadata.genres.join(', ') }}
-                </dd>
-              </div>
-
-              <div v-if="message.metadata?.grabTrigger">
-                <dt class="text-muted">Trigger</dt>
-                <dd class="text-sm text-highlighted mt-1">
-                  {{ message.metadata.grabTrigger }}
-                </dd>
-              </div>
-
-              <div v-if="message.metadata?.host">
-                <dt class="text-muted">Host</dt>
-                <dd class="text-sm text-highlighted mt-1">
-                  {{ message.metadata.host }}
-                </dd>
-              </div>
-
-              <div v-if="message.metadata?.healthType">
-                <dt class="text-muted">Health Check</dt>
-                <dd class="text-sm text-highlighted mt-1">
-                  {{ message.metadata.healthType }}
-                </dd>
-              </div>
-
-              <div v-if="formattedVersionChange">
-                <dt class="text-muted">Version</dt>
-                <dd class="font-mono text-sm text-highlighted mt-1">
-                  {{ formattedVersionChange }}
-                </dd>
-              </div>
-
-              <div v-if="formattedPublishDate">
-                <dt class="text-muted">Published</dt>
-                <dd class="text-sm text-highlighted mt-1">
-                  {{ formattedPublishDate }}
-                </dd>
-              </div>
-
-              <div v-if="message.metadata?.filePath">
-                <dt class="text-muted">Path</dt>
-                <dd class="font-mono text-sm text-highlighted mt-1 truncate">
-                  {{ message.metadata.filePath }}
-                </dd>
-              </div>
-
-              <div v-if="message.metadata?.eventName">
-                <dt class="text-muted">Event</dt>
-                <dd class="font-mono text-sm text-highlighted mt-1">
-                  {{ message.metadata.eventName }}
-                </dd>
-              </div>
-
-              <div v-if="message.metadata?.level">
-                <dt class="text-muted">Level</dt>
-                <dd class="text-sm text-highlighted mt-1">
-                  {{ message.metadata.level }}
-                </dd>
-              </div>
-
-              <div v-if="message.metadata?.status">
-                <dt class="text-muted">Status</dt>
-                <dd class="text-sm text-highlighted mt-1">
-                  {{ message.metadata.status }}
-                </dd>
-              </div>
-
-              <div v-if="message.metadata?.backupPhase">
-                <dt class="text-muted">Phase</dt>
-                <dd class="text-sm text-highlighted mt-1">
-                  {{ message.metadata.backupPhase }}
-                </dd>
-              </div>
-
-              <div v-if="message.metadata?.volume">
-                <dt class="text-muted">Volume</dt>
-                <dd class="text-sm text-highlighted mt-1">
-                  {{ message.metadata.volume }}
-                </dd>
-              </div>
-
-              <div v-if="message.metadata?.repository">
-                <dt class="text-muted">Repository</dt>
-                <dd class="text-sm text-highlighted mt-1">
-                  {{ message.metadata.repository }}
-                </dd>
-              </div>
-
-              <div v-if="message.metadata?.schedule">
-                <dt class="text-muted">Schedule</dt>
-                <dd class="text-sm text-highlighted mt-1">
-                  {{ message.metadata.schedule }}
-                </dd>
-              </div>
-
-              <div v-if="message.metadata?.databaseName">
-                <dt class="text-muted">Database</dt>
-                <dd class="text-sm text-highlighted mt-1">
-                  {{ message.metadata.databaseName }}
-                </dd>
-              </div>
-
-              <div v-if="message.metadata?.agent">
-                <dt class="text-muted">Agent</dt>
-                <dd class="text-sm text-highlighted mt-1">
-                  {{ message.metadata.agent }}
-                </dd>
-              </div>
-
-              <div v-if="message.metadata?.duration">
-                <dt class="text-muted">Duration</dt>
-                <dd class="text-sm text-highlighted mt-1">
-                  {{ message.metadata.duration }}
-                </dd>
-              </div>
-
-              <div v-if="message.metadata?.filesProcessed">
-                <dt class="text-muted">Files Processed</dt>
-                <dd class="text-sm text-highlighted mt-1">
-                  {{ message.metadata.filesProcessed }}
-                </dd>
-              </div>
-
-              <div v-if="message.metadata?.snapshotId">
-                <dt class="text-muted">Snapshot</dt>
-                <dd class="font-mono text-sm text-highlighted mt-1 truncate">
-                  {{ message.metadata.snapshotId }}
-                </dd>
-              </div>
-
-              <div v-if="message.metadata?.jobId">
-                <dt class="text-muted">Job ID</dt>
-                <dd class="font-mono text-sm text-highlighted mt-1 truncate">
-                  {{ message.metadata.jobId }}
-                </dd>
-              </div>
-
-              <div v-if="message.metadata?.actor">
-                <dt class="text-muted">Actor</dt>
-                <dd class="text-sm text-highlighted mt-1">
-                  {{ message.metadata.actor }}
-                </dd>
-              </div>
-
-              <div v-if="message.metadata?.target">
-                <dt class="text-muted">Target</dt>
-                <dd class="text-sm text-highlighted mt-1">
-                  {{ message.metadata.target }}
-                </dd>
-              </div>
-            </dl>
-          </div>
-
-          <!-- Actions -->
-          <div
-            v-if="message.click || message.actions?.length"
-            class="border-t border-muted pt-4"
-          >
-            <h4 class="text-sm font-semibold text-dimmed uppercase tracking-wider mb-3">
-              Actions
-            </h4>
-            <div class="flex flex-wrap gap-2">
-              <UButton
-                v-if="message.click"
-                :to="message.click"
-                target="_blank"
-                variant="soft"
-                size="sm"
-                icon="i-heroicons-arrow-top-right-on-square"
-              >
-                View Details
-              </UButton>
-              <template v-for="(action, idx) in message.actions" :key="idx">
-                <UButton
-                  v-if="action.action === 'http'"
-                  variant="soft"
-                  size="sm"
-                  icon="i-heroicons-cursor-arrow-rays"
-                  :disabled="!action.url"
-                  :loading="runningActionIndex === idx"
-                  @click="runHttpAction(action, idx)"
-                >
-                  {{ action.label }}
-                </UButton>
-                <UButton
-                  v-else
-                  :to="action.url"
-                  target="_blank"
-                  variant="soft"
-                  size="sm"
-                  :disabled="!action.url"
-                  icon="i-heroicons-eye"
-                >
-                  {{ action.label }}
-                </UButton>
-              </template>
-            </div>
-          </div>
+            <img
+              :src="img"
+              :alt="message.title || 'Notification image'"
+              loading="lazy"
+              class="max-w-48 max-h-48 object-contain"
+              @error="handleImageError(img)"
+            >
+          </a>
         </div>
-        <!-- Footer -->
-        <template #footer>
-          <div class="flex items-center justify-end gap-2">
-            <template v-if="confirmingDelete">
-              <span class="text-sm text-muted mr-auto">Delete this message permanently?</span>
-              <UButton
-                color="neutral"
-                variant="ghost"
-                size="sm"
-                @click="confirmingDelete = false"
-              >
-                Cancel
-              </UButton>
-              <UButton
-                color="error"
-                variant="solid"
-                size="sm"
-                icon="i-heroicons-trash"
-                @click="confirmDelete"
-              >
-                Confirm delete
-              </UButton>
-            </template>
+      </div>
+
+      <!-- External Links -->
+      <div v-if="extractedLinks.length > 0" class="border-t border-default pt-4">
+        <h4 class="text-xs font-semibold text-dimmed uppercase tracking-wider mb-3">
+          Links
+        </h4>
+        <div class="flex flex-wrap gap-2">
+          <UButton
+            v-for="(link, idx) in extractedLinks"
+            :key="idx"
+            :to="link.url"
+            target="_blank"
+            rel="noopener noreferrer"
+            variant="outline"
+            size="sm"
+            icon="i-heroicons-arrow-top-right-on-square"
+          >
+            {{ link.label }}
+          </UButton>
+        </div>
+      </div>
+
+      <!-- Tags -->
+      <div v-if="message.tags?.length" class="border-t border-default pt-4">
+        <h4 class="text-xs font-semibold text-dimmed uppercase tracking-wider mb-3">
+          Tags
+        </h4>
+        <div class="flex flex-wrap gap-1.5">
+          <UBadge
+            v-for="tag in message.tags"
+            :key="tag"
+            color="neutral"
+            variant="subtle"
+            size="sm"
+          >
+            {{ tag }}
+          </UBadge>
+        </div>
+      </div>
+
+      <!-- Metadata -->
+      <div class="border-t border-default pt-4">
+        <h4 class="text-xs font-semibold text-dimmed uppercase tracking-wider mb-3">
+          Details
+        </h4>
+        <dl class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3 text-sm">
+          <div class="min-w-0">
+            <dt class="text-muted">Message ID</dt>
+            <dd class="font-mono text-sm text-highlighted mt-0.5 break-all">
+              {{ message.id }}
+            </dd>
+          </div>
+          <div class="min-w-0">
+            <dt class="text-muted">Priority</dt>
+            <dd class="text-sm text-highlighted mt-0.5">
+              {{ getPriorityLabel(message.priority) }} ({{ message.priority }}/5)
+            </dd>
+          </div>
+          <div class="min-w-0">
+            <dt class="text-muted">Topic</dt>
+            <dd class="text-sm text-highlighted mt-0.5 break-words">
+              {{ message.topic }}
+            </dd>
+          </div>
+          <div class="min-w-0">
+            <dt class="text-muted">Sent</dt>
+            <dd class="text-sm text-highlighted mt-0.5">
+              {{ new Date(message.time).toLocaleString() }}
+            </dd>
+          </div>
+        </dl>
+      </div>
+
+      <!-- Rich Metadata (Radarr/Sonarr/Prowlarr/Zerobyte/Portabase) -->
+      <div
+        v-if="hasRichMetadata"
+        class="border-t border-default pt-4"
+      >
+        <h4 class="text-xs font-semibold text-dimmed uppercase tracking-wider mb-3">
+          {{ metadataSectionTitle }}
+        </h4>
+        <dl class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3 text-sm">
+          <div v-if="message.metadata?.quality" class="min-w-0">
+            <dt class="text-muted">Quality</dt>
+            <dd class="text-sm text-highlighted mt-0.5 break-words">
+              {{ message.metadata.quality }}
+            </dd>
+          </div>
+
+          <div v-if="message.metadata?.size" class="min-w-0">
+            <dt class="text-muted">Size</dt>
+            <dd class="text-sm text-highlighted mt-0.5">
+              {{ message.metadata.size }}
+            </dd>
+          </div>
+
+          <div v-if="message.metadata?.releaseGroup" class="min-w-0">
+            <dt class="text-muted">Release Group</dt>
+            <dd class="text-sm text-highlighted mt-0.5 break-words">
+              {{ message.metadata.releaseGroup }}
+            </dd>
+          </div>
+
+          <div v-if="message.metadata?.indexer" class="min-w-0">
+            <dt class="text-muted">Indexer</dt>
+            <dd class="text-sm text-highlighted mt-0.5 break-words">
+              {{ message.metadata.indexer }}
+            </dd>
+          </div>
+
+          <div v-if="message.metadata?.downloadClient" class="min-w-0">
+            <dt class="text-muted">Download Client</dt>
+            <dd class="text-sm text-highlighted mt-0.5 break-words">
+              {{ message.metadata.downloadClient }}
+            </dd>
+          </div>
+
+          <div v-if="message.metadata?.source" class="min-w-0">
+            <dt class="text-muted">Source</dt>
+            <dd class="text-sm text-highlighted mt-0.5 break-words">
+              {{ message.metadata.source }}
+            </dd>
+          </div>
+
+          <div v-if="message.metadata?.seriesName" class="min-w-0">
+            <dt class="text-muted">Series</dt>
+            <dd class="text-sm text-highlighted mt-0.5 break-words">
+              {{ message.metadata.seriesName }}
+            </dd>
+          </div>
+
+          <div v-if="message.metadata?.episodeTitle" class="min-w-0">
+            <dt class="text-muted">Episode</dt>
+            <dd class="text-sm text-highlighted mt-0.5 break-words">
+              {{ message.metadata.episodeTitle }}
+            </dd>
+          </div>
+
+          <div v-if="formattedEpisodeNumber" class="min-w-0">
+            <dt class="text-muted">Episode #</dt>
+            <dd class="text-sm text-highlighted mt-0.5">
+              {{ formattedEpisodeNumber }}
+            </dd>
+          </div>
+
+          <div v-if="message.metadata?.movieTitle" class="min-w-0">
+            <dt class="text-muted">Movie</dt>
+            <dd class="text-sm text-highlighted mt-0.5 break-words">
+              {{ message.metadata.movieTitle }}
+            </dd>
+          </div>
+
+          <div v-if="message.metadata?.movieYear" class="min-w-0">
+            <dt class="text-muted">Year</dt>
+            <dd class="text-sm text-highlighted mt-0.5">
+              {{ message.metadata.movieYear }}
+            </dd>
+          </div>
+
+          <div v-if="message.metadata?.customFormatScore !== undefined" class="min-w-0">
+            <dt class="text-muted">CF Score</dt>
+            <dd class="text-sm text-highlighted mt-0.5">
+              {{ message.metadata.customFormatScore }}
+            </dd>
+          </div>
+
+          <div v-if="message.metadata?.fileName" class="min-w-0 sm:col-span-2">
+            <dt class="text-muted">File Name</dt>
+            <dd class="font-mono text-sm text-highlighted mt-0.5 break-all">
+              {{ message.metadata.fileName }}
+            </dd>
+          </div>
+
+          <div v-if="message.metadata?.categories?.length" class="min-w-0">
+            <dt class="text-muted">Categories</dt>
+            <dd class="text-sm text-highlighted mt-0.5 break-words">
+              {{ message.metadata.categories.join(', ') }}
+            </dd>
+          </div>
+
+          <div v-if="message.metadata?.indexerFlags?.length" class="min-w-0">
+            <dt class="text-muted">Indexer Flags</dt>
+            <dd class="text-sm text-highlighted mt-0.5 break-words">
+              {{ message.metadata.indexerFlags.join(', ') }}
+            </dd>
+          </div>
+
+          <div v-if="message.metadata?.genres?.length" class="min-w-0">
+            <dt class="text-muted">Genres</dt>
+            <dd class="text-sm text-highlighted mt-0.5 break-words">
+              {{ message.metadata.genres.join(', ') }}
+            </dd>
+          </div>
+
+          <div v-if="message.metadata?.grabTrigger" class="min-w-0">
+            <dt class="text-muted">Trigger</dt>
+            <dd class="text-sm text-highlighted mt-0.5 break-words">
+              {{ message.metadata.grabTrigger }}
+            </dd>
+          </div>
+
+          <div v-if="message.metadata?.host" class="min-w-0">
+            <dt class="text-muted">Host</dt>
+            <dd class="text-sm text-highlighted mt-0.5 break-words">
+              {{ message.metadata.host }}
+            </dd>
+          </div>
+
+          <div v-if="message.metadata?.healthType" class="min-w-0">
+            <dt class="text-muted">Health Check</dt>
+            <dd class="text-sm text-highlighted mt-0.5 break-words">
+              {{ message.metadata.healthType }}
+            </dd>
+          </div>
+
+          <div v-if="formattedVersionChange" class="min-w-0">
+            <dt class="text-muted">Version</dt>
+            <dd class="font-mono text-sm text-highlighted mt-0.5 break-all">
+              {{ formattedVersionChange }}
+            </dd>
+          </div>
+
+          <div v-if="formattedPublishDate" class="min-w-0">
+            <dt class="text-muted">Published</dt>
+            <dd class="text-sm text-highlighted mt-0.5">
+              {{ formattedPublishDate }}
+            </dd>
+          </div>
+
+          <div v-if="message.metadata?.filePath" class="min-w-0 sm:col-span-2">
+            <dt class="text-muted">Path</dt>
+            <dd class="font-mono text-sm text-highlighted mt-0.5 break-all">
+              {{ message.metadata.filePath }}
+            </dd>
+          </div>
+
+          <div v-if="message.metadata?.eventName" class="min-w-0">
+            <dt class="text-muted">Event</dt>
+            <dd class="font-mono text-sm text-highlighted mt-0.5 break-all">
+              {{ message.metadata.eventName }}
+            </dd>
+          </div>
+
+          <div v-if="message.metadata?.level" class="min-w-0">
+            <dt class="text-muted">Level</dt>
+            <dd class="text-sm text-highlighted mt-0.5">
+              {{ message.metadata.level }}
+            </dd>
+          </div>
+
+          <div v-if="message.metadata?.status" class="min-w-0">
+            <dt class="text-muted">Status</dt>
+            <dd class="text-sm text-highlighted mt-0.5">
+              {{ message.metadata.status }}
+            </dd>
+          </div>
+
+          <div v-if="message.metadata?.backupPhase" class="min-w-0">
+            <dt class="text-muted">Phase</dt>
+            <dd class="text-sm text-highlighted mt-0.5">
+              {{ message.metadata.backupPhase }}
+            </dd>
+          </div>
+
+          <div v-if="message.metadata?.volume" class="min-w-0">
+            <dt class="text-muted">Volume</dt>
+            <dd class="text-sm text-highlighted mt-0.5 break-words">
+              {{ message.metadata.volume }}
+            </dd>
+          </div>
+
+          <div v-if="message.metadata?.repository" class="min-w-0">
+            <dt class="text-muted">Repository</dt>
+            <dd class="text-sm text-highlighted mt-0.5 break-words">
+              {{ message.metadata.repository }}
+            </dd>
+          </div>
+
+          <div v-if="message.metadata?.schedule" class="min-w-0">
+            <dt class="text-muted">Schedule</dt>
+            <dd class="text-sm text-highlighted mt-0.5 break-words">
+              {{ message.metadata.schedule }}
+            </dd>
+          </div>
+
+          <div v-if="message.metadata?.databaseName" class="min-w-0">
+            <dt class="text-muted">Database</dt>
+            <dd class="text-sm text-highlighted mt-0.5 break-words">
+              {{ message.metadata.databaseName }}
+            </dd>
+          </div>
+
+          <div v-if="message.metadata?.agent" class="min-w-0">
+            <dt class="text-muted">Agent</dt>
+            <dd class="text-sm text-highlighted mt-0.5 break-words">
+              {{ message.metadata.agent }}
+            </dd>
+          </div>
+
+          <div v-if="message.metadata?.duration" class="min-w-0">
+            <dt class="text-muted">Duration</dt>
+            <dd class="text-sm text-highlighted mt-0.5">
+              {{ message.metadata.duration }}
+            </dd>
+          </div>
+
+          <div v-if="message.metadata?.filesProcessed" class="min-w-0">
+            <dt class="text-muted">Files Processed</dt>
+            <dd class="text-sm text-highlighted mt-0.5">
+              {{ message.metadata.filesProcessed }}
+            </dd>
+          </div>
+
+          <div v-if="message.metadata?.snapshotId" class="min-w-0">
+            <dt class="text-muted">Snapshot</dt>
+            <dd class="font-mono text-sm text-highlighted mt-0.5 break-all">
+              {{ message.metadata.snapshotId }}
+            </dd>
+          </div>
+
+          <div v-if="message.metadata?.jobId" class="min-w-0">
+            <dt class="text-muted">Job ID</dt>
+            <dd class="font-mono text-sm text-highlighted mt-0.5 break-all">
+              {{ message.metadata.jobId }}
+            </dd>
+          </div>
+
+          <div v-if="message.metadata?.actor" class="min-w-0">
+            <dt class="text-muted">Actor</dt>
+            <dd class="text-sm text-highlighted mt-0.5 break-words">
+              {{ message.metadata.actor }}
+            </dd>
+          </div>
+
+          <div v-if="message.metadata?.target" class="min-w-0">
+            <dt class="text-muted">Target</dt>
+            <dd class="text-sm text-highlighted mt-0.5 break-words">
+              {{ message.metadata.target }}
+            </dd>
+          </div>
+        </dl>
+      </div>
+
+      <!-- Actions -->
+      <div
+        v-if="message.click || message.actions?.length"
+        class="border-t border-default pt-4"
+      >
+        <h4 class="text-xs font-semibold text-dimmed uppercase tracking-wider mb-3">
+          Actions
+        </h4>
+        <div class="flex flex-wrap gap-2">
+          <UButton
+            v-if="message.click"
+            :to="message.click"
+            target="_blank"
+            rel="noopener noreferrer"
+            variant="soft"
+            size="sm"
+            icon="i-heroicons-arrow-top-right-on-square"
+          >
+            View Details
+          </UButton>
+          <template v-for="(action, idx) in message.actions" :key="idx">
+            <UButton
+              v-if="action.action === 'http'"
+              variant="soft"
+              size="sm"
+              icon="i-heroicons-cursor-arrow-rays"
+              :disabled="!action.url"
+              :loading="runningActionIndex === idx"
+              @click="runHttpAction(action, idx)"
+            >
+              {{ action.label }}
+            </UButton>
             <UButton
               v-else
-              color="error"
-              variant="ghost"
+              :to="action.url"
+              target="_blank"
+              rel="noopener noreferrer"
+              variant="soft"
               size="sm"
-              icon="i-heroicons-trash"
-              @click="confirmingDelete = true"
+              :disabled="!action.url"
+              icon="i-heroicons-eye"
             >
-              Delete
+              {{ action.label }}
             </UButton>
-          </div>
-        </template>
-      </UCard>
+          </template>
+        </div>
+      </div>
+    </template>
+
+    <template #footer>
+      <template v-if="confirmingDelete">
+        <span class="text-sm text-muted mr-auto">Delete this message permanently?</span>
+        <div class="flex items-center gap-2">
+          <UButton
+            color="neutral"
+            variant="ghost"
+            size="sm"
+            @click="confirmingDelete = false"
+          >
+            Cancel
+          </UButton>
+          <UButton
+            color="error"
+            variant="solid"
+            size="sm"
+            icon="i-heroicons-trash"
+            @click="confirmDelete"
+          >
+            Confirm delete
+          </UButton>
+        </div>
+      </template>
+      <template v-else>
+        <UButton
+          color="neutral"
+          variant="ghost"
+          size="sm"
+          :icon="copied ? 'i-heroicons-check' : 'i-heroicons-clipboard-document'"
+          @click="copyMessage"
+        >
+          {{ copied ? 'Copied' : 'Copy' }}
+        </UButton>
+        <UButton
+          color="error"
+          variant="ghost"
+          size="sm"
+          icon="i-heroicons-trash"
+          @click="confirmingDelete = true"
+        >
+          Delete
+        </UButton>
+      </template>
     </template>
   </UModal>
 </template>
@@ -529,18 +538,67 @@ const isOpen = computed({
 const failedImages = ref<Set<string>>(new Set());
 const runningActionIndex = ref<number | null>(null);
 const confirmingDelete = ref(false);
+const copied = ref(false);
+let copyResetTimer: ReturnType<typeof setTimeout> | undefined;
+
+const clearCopiedState = () => {
+  if (copyResetTimer) {
+    clearTimeout(copyResetTimer);
+    copyResetTimer = undefined;
+  }
+  copied.value = false;
+};
 
 watch(() => props.message.id, () => {
   failedImages.value = new Set();
   runningActionIndex.value = null;
   confirmingDelete.value = false;
+  clearCopiedState();
 });
 
 watch(() => props.modelValue, (open) => {
   if (!open) {
     confirmingDelete.value = false;
+    clearCopiedState();
   }
 });
+
+onUnmounted(() => {
+  clearCopiedState();
+});
+
+const modalUi = computed(() => ({
+  content: 'max-w-2xl',
+  header: ['shrink-0 relative items-start gap-3 p-4 sm:px-6 border-t-2', getPriorityBorderClass(props.message.priority)].join(' '),
+  wrapper: 'min-w-0 flex-1 pr-9',
+  title: 'text-base font-semibold text-highlighted',
+  description: 'mt-1 text-sm text-muted',
+  body: 'flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 sm:p-6 space-y-5',
+  footer: 'shrink-0 flex flex-wrap items-center justify-between gap-2 p-4 sm:px-6 bg-elevated/40',
+}));
+
+const copyMessage = async () => {
+  try {
+    await navigator.clipboard.writeText(props.message.message);
+    clearCopiedState();
+    copied.value = true;
+    copyResetTimer = setTimeout(() => {
+      copied.value = false;
+      copyResetTimer = undefined;
+    }, 2000);
+    toast.add({
+      title: 'Message copied',
+      color: 'success',
+    });
+  }
+  catch {
+    toast.add({
+      title: 'Failed to copy message',
+      description: 'Clipboard is unavailable in this browser context',
+      color: 'error',
+    });
+  }
+};
 
 const confirmDelete = () => {
   confirmingDelete.value = false;
@@ -758,13 +816,13 @@ const getPriorityBadgeColor = (priority: number): PriorityBadgeColor => {
   return ({ 1: 'neutral', 2: 'info', 3: 'success', 4: 'warning', 5: 'error' } as Record<number, PriorityBadgeColor>)[priority] ?? 'success';
 };
 
-const getPriorityColor = (priority: number) => {
+const getPriorityBorderClass = (priority: number) => {
   return {
-    1: 'bg-neutral-400',
-    2: 'bg-info',
-    3: 'bg-success',
-    4: 'bg-warning',
-    5: 'bg-error',
-  }[priority] ?? 'bg-success';
+    1: 'border-t-accented',
+    2: 'border-t-info',
+    3: 'border-t-success',
+    4: 'border-t-warning',
+    5: 'border-t-error',
+  }[priority] ?? 'border-t-success';
 };
 </script>

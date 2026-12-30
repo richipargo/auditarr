@@ -48,13 +48,14 @@
     </div>
 
     <!-- Filters -->
-    <div class="mb-6">
+    <div class="rounded-lg border border-default bg-elevated/40 p-4 mb-5">
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
         <UFormField label="Topic" size="sm">
           <USelect
             v-model="filters.topic"
             :items="topicOptions"
             placeholder="All Topics"
+            class="w-full"
           />
         </UFormField>
 
@@ -63,6 +64,7 @@
             v-model="filters.priority"
             :items="priorityOptions"
             placeholder="All Priorities"
+            class="w-full"
           />
         </UFormField>
 
@@ -71,6 +73,7 @@
             v-model="filters.tag"
             :items="tagOptions"
             placeholder="All Tags"
+            class="w-full"
           />
         </UFormField>
 
@@ -79,7 +82,19 @@
             v-model="filters.search"
             icon="i-heroicons-magnifying-glass"
             placeholder="Search messages..."
-          />
+            class="w-full"
+          >
+            <template v-if="filters.search" #trailing>
+              <UButton
+                color="neutral"
+                variant="ghost"
+                size="xs"
+                icon="i-heroicons-x-mark"
+                aria-label="Clear search"
+                @click="filters.search = ''"
+              />
+            </template>
+          </UInput>
         </UFormField>
 
         <UFormField label="From" size="sm">
@@ -87,6 +102,7 @@
             v-model="filters.startDate"
             type="date"
             icon="i-heroicons-calendar"
+            class="w-full"
           />
         </UFormField>
 
@@ -95,11 +111,15 @@
             v-model="filters.endDate"
             type="date"
             icon="i-heroicons-calendar"
+            class="w-full"
           />
         </UFormField>
       </div>
 
-      <div class="flex flex-wrap items-center justify-end gap-2 mt-2">
+      <div
+        v-if="selectedTopic || hasActiveFilters"
+        class="flex flex-wrap items-center justify-end gap-2 mt-3 pt-3 border-t border-default/60"
+      >
         <template v-if="selectedTopic">
           <template v-if="confirmingClearTopic">
             <span class="text-xs text-muted">Clear all "{{ selectedTopic }}" messages?</span>
@@ -147,26 +167,34 @@
     </div>
 
     <!-- Stats — SQL-aggregated totals matching active filters -->
-    <div class="flex flex-wrap gap-x-6 gap-y-2 mb-6 text-sm">
-      <div class="flex items-center gap-1.5">
-        <UIcon name="i-heroicons-inbox" class="w-4 h-4 text-dimmed" />
-        <span class="font-medium text-default">{{ total }}</span>
-        <span class="text-muted">messages</span>
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
+      <div class="rounded-lg border border-default bg-default px-4 py-3 flex items-center gap-3">
+        <UIcon name="i-heroicons-inbox" class="w-5 h-5 text-primary flex-shrink-0" />
+        <div class="min-w-0">
+          <p class="text-lg font-semibold text-highlighted leading-tight">{{ total }}</p>
+          <p class="text-xs text-muted">messages</p>
+        </div>
       </div>
-      <div class="flex items-center gap-1.5">
-        <UIcon name="i-heroicons-rectangle-stack" class="w-4 h-4 text-dimmed" />
-        <span class="font-medium text-default">{{ topics.length }}</span>
-        <span class="text-muted">topics</span>
+      <div class="rounded-lg border border-default bg-default px-4 py-3 flex items-center gap-3">
+        <UIcon name="i-heroicons-rectangle-stack" class="w-5 h-5 text-info flex-shrink-0" />
+        <div class="min-w-0">
+          <p class="text-lg font-semibold text-highlighted leading-tight">{{ topics.length }}</p>
+          <p class="text-xs text-muted">topics</p>
+        </div>
       </div>
-      <div class="flex items-center gap-1.5">
-        <UIcon name="i-heroicons-exclamation-triangle" class="w-4 h-4 text-warning" />
-        <span class="font-medium text-default">{{ highPriorityCount }}</span>
-        <span class="text-muted">high priority</span>
+      <div class="rounded-lg border border-default bg-default px-4 py-3 flex items-center gap-3">
+        <UIcon name="i-heroicons-exclamation-triangle" class="w-5 h-5 text-warning flex-shrink-0" />
+        <div class="min-w-0">
+          <p class="text-lg font-semibold text-highlighted leading-tight">{{ highPriorityCount }}</p>
+          <p class="text-xs text-muted">high priority</p>
+        </div>
       </div>
-      <div class="flex items-center gap-1.5">
-        <UIcon name="i-heroicons-clock" class="w-4 h-4 text-success" />
-        <span class="font-medium text-default">{{ recentCount }}</span>
-        <span class="text-muted">in last 24h</span>
+      <div class="rounded-lg border border-default bg-default px-4 py-3 flex items-center gap-3">
+        <UIcon name="i-heroicons-clock" class="w-5 h-5 text-success flex-shrink-0" />
+        <div class="min-w-0">
+          <p class="text-lg font-semibold text-highlighted leading-tight">{{ recentCount }}</p>
+          <p class="text-xs text-muted">in last 24h</p>
+        </div>
       </div>
     </div>
 
@@ -194,15 +222,33 @@
         </template>
       </UAlert>
 
-      <!-- Loading -->
-      <div v-else-if="loading && messages.length === 0" class="flex items-center justify-center py-12">
-        <UIcon name="i-heroicons-arrow-path" class="w-5 h-5 animate-spin text-dimmed" />
-      </div>
+      <!-- Initial loading skeleton -->
+      <UCard v-else-if="loading && messages.length === 0" :ui="{ body: 'p-0 sm:p-0' }">
+        <div class="divide-y divide-default">
+          <div
+            v-for="row in 5"
+            :key="row"
+            class="flex items-center gap-4 px-4 py-4"
+          >
+            <USkeleton class="h-3 w-3 rounded-full flex-shrink-0" />
+            <USkeleton class="h-5 w-24 rounded-md flex-shrink-0" />
+            <div class="flex-1 space-y-2 min-w-0">
+              <USkeleton class="h-4 w-2/3" />
+              <USkeleton class="h-3 w-1/2" />
+            </div>
+            <USkeleton class="h-4 w-16 hidden sm:block flex-shrink-0" />
+          </div>
+        </div>
+      </UCard>
 
       <!-- Empty -->
-      <div v-else-if="messages.length === 0" class="flex flex-col items-center justify-center py-16 text-center">
+      <div v-else-if="messages.length === 0" class="rounded-lg border border-dashed border-default flex flex-col items-center justify-center py-16 px-4 text-center">
         <UIcon name="i-heroicons-inbox" class="w-10 h-10 text-dimmed mb-3" />
-        <p class="text-muted">No messages found</p>
+        <p class="font-medium text-default">No messages found</p>
+        <p v-if="!hasActiveFilters" class="text-sm text-muted mt-1 max-w-sm">
+          Incoming notifications sent to <code class="font-mono text-default bg-elevated px-1 rounded">/api/{topic}</code>
+          or <code class="font-mono text-default bg-elevated px-1 rounded">/api/webhooks/{source}</code> will appear here.
+        </p>
         <UButton
           v-if="hasActiveFilters"
           variant="ghost"
@@ -219,6 +265,7 @@
       <template v-else>
         <MessageTable
           :messages="messages"
+          :loading="loading"
           @select="openMessageModal"
         />
 
@@ -253,6 +300,10 @@
 <script setup lang="ts">
 import type { DropdownMenuItem } from '@nuxt/ui';
 import { buildExportUrl, type MessageFilters } from '~/utils/api';
+
+useSeoMeta({
+  title: 'Messages — AuditArr',
+});
 
 const route = useRoute();
 const router = useRouter();

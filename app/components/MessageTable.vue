@@ -1,13 +1,21 @@
 <template>
-  <UCard>
-    <UTable :data="messages" :columns="columns" @select="(_, row) => $emit('select', row.original)">
+  <UCard :ui="{ body: 'p-0 sm:p-0' }">
+    <UTable
+      :data="messages"
+      :columns="columns"
+      :loading="loading"
+      :ui="{ tr: 'cursor-pointer transition-colors hover:bg-elevated/60' }"
+      @select="(_, row) => $emit('select', row.original)"
+    >
       <!-- Priority — semantic colored dot -->
       <template #priority-cell="{ row }">
-        <span
-          :class="getPriorityDotClass(row.original.priority)"
-          class="inline-block w-2.5 h-2.5 rounded-full"
-          :title="getPriorityLabel(row.original.priority)"
-        />
+        <div class="flex justify-center">
+          <span
+            :class="getPriorityDotClass(row.original.priority)"
+            class="inline-block w-2.5 h-2.5 rounded-full"
+            :title="getPriorityLabel(row.original.priority)"
+          />
+        </div>
       </template>
 
       <!-- Topic — brand icon + name -->
@@ -29,11 +37,11 @@
 
       <!-- Message — title + truncated body preview -->
       <template #message-cell="{ row }">
-        <div>
-          <p class="font-medium text-highlighted">
+        <div class="min-w-0">
+          <p class="font-medium text-highlighted line-clamp-1 break-words">
             {{ row.original.title || truncate(row.original.message, 80) }}
           </p>
-          <p v-if="row.original.title && row.original.message" class="text-sm text-muted mt-1">
+          <p v-if="row.original.title && row.original.message" class="text-sm text-muted mt-0.5 line-clamp-2 break-words">
             {{ truncate(row.original.message, 120) }}
           </p>
         </div>
@@ -41,7 +49,10 @@
 
       <!-- Time -->
       <template #time-cell="{ row }">
-        <span class="text-sm text-muted whitespace-nowrap">
+        <span
+          class="text-sm text-muted whitespace-nowrap"
+          :title="new Date(row.original.time).toLocaleString()"
+        >
           {{ formatDate(row.original.time) }}
         </span>
       </template>
@@ -61,6 +72,7 @@
           <span
             v-if="row.original.tags.length > 2"
             class="text-sm text-dimmed"
+            :title="row.original.tags.slice(2).join(', ')"
           >
             +{{ row.original.tags.length - 2 }}
           </span>
@@ -75,7 +87,12 @@ import type { TableColumn } from '@nuxt/ui';
 import type { MessageResponse } from '~/utils/api';
 import { getTopicIcon, getTopicColor } from '~/utils/topicIcons';
 
-defineProps<{ messages: MessageResponse[] }>();
+withDefaults(defineProps<{
+  messages: MessageResponse[];
+  loading?: boolean;
+}>(), {
+  loading: false,
+});
 
 defineEmits<{ select: [message: MessageResponse] }>();
 
@@ -83,7 +100,7 @@ const columns: TableColumn<MessageResponse>[] = [
   {
     accessorKey: 'priority',
     header: 'Priority',
-    meta: { class: { th: 'w-16', td: 'w-16' } },
+    meta: { class: { th: 'w-16 text-center', td: 'w-16' } },
   },
   {
     accessorKey: 'topic',
@@ -93,6 +110,7 @@ const columns: TableColumn<MessageResponse>[] = [
   {
     accessorKey: 'message',
     header: 'Message',
+    meta: { class: { th: 'min-w-[260px]', td: 'whitespace-normal max-w-md' } },
   },
   {
     accessorKey: 'time',
@@ -138,7 +156,7 @@ const getPriorityLabel = (priority: number) => {
 
 const getPriorityDotClass = (priority: number) => {
   return {
-    1: 'bg-neutral-400',
+    1: 'bg-accented',
     2: 'bg-info',
     3: 'bg-success',
     4: 'bg-warning',

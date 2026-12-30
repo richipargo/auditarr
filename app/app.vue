@@ -12,8 +12,8 @@
         <template #right>
           <UButton
             to="/messages"
-            variant="ghost"
-            color="neutral"
+            :variant="isMessagesRoute ? 'soft' : 'ghost'"
+            :color="isMessagesRoute ? 'primary' : 'neutral'"
             icon="i-heroicons-inbox"
             label="Messages"
             class="hidden lg:inline-flex"
@@ -24,9 +24,17 @@
         <template #body>
           <nav class="flex flex-col gap-1" aria-label="Mobile navigation">
             <UButton
+              to="/"
+              :variant="!isMessagesRoute ? 'soft' : 'ghost'"
+              :color="!isMessagesRoute ? 'primary' : 'neutral'"
+              icon="i-heroicons-home"
+              label="Home"
+              class="justify-start"
+            />
+            <UButton
               to="/messages"
-              variant="ghost"
-              color="neutral"
+              :variant="isMessagesRoute ? 'soft' : 'ghost'"
+              :color="isMessagesRoute ? 'primary' : 'neutral'"
               icon="i-heroicons-inbox"
               label="Messages"
               class="justify-start"
@@ -43,3 +51,8 @@
     </div>
   </UApp>
 </template>
+
+<script setup lang="ts">
+const route = useRoute();
+const isMessagesRoute = computed(() => route.path.startsWith('/messages'));
+</script>

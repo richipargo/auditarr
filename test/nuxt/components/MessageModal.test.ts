@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/vue';
 import { MessageModal } from '#components';
 import type { MessageResponse } from '~/utils/api';
@@ -213,6 +213,45 @@ describe('MessageModal', () => {
     expect((await screen.findAllByText('admin@example.com')).length).toBeGreaterThan(0);
     expect((await screen.findAllByText('Target')).length).toBeGreaterThan(0);
     expect((await screen.findAllByText('api-key-prod')).length).toBeGreaterThan(0);
+  });
+
+  it('uses a scrollable modal body with pinned header and footer and copies message text', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    const originalClipboard = navigator.clipboard;
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+    });
+
+    try {
+      renderModal({
+        message: Array.from({ length: 40 }, (_, i) => `Line ${i + 1}: long audit trail content`).join('\n'),
+      });
+
+      const copyBtn = await screen.findByRole('button', { name: 'Copy' });
+      const contentEl = document.body.querySelector('[data-slot="content"]');
+      const headerEl = document.body.querySelector('[data-slot="header"]');
+      const bodyEl = document.body.querySelector('[data-slot="body"]');
+      const footerEl = document.body.querySelector('[data-slot="footer"]');
+
+      expect(contentEl?.className).toContain('max-h-');
+      expect(headerEl?.className).toContain('shrink-0');
+      expect(bodyEl?.className).toContain('overflow-y-auto');
+      expect(bodyEl?.className).toContain('min-h-0');
+      expect(footerEl?.className).toContain('shrink-0');
+
+      await fireEvent.click(copyBtn);
+
+      expect(writeText).toHaveBeenCalledTimes(1);
+      expect(writeText.mock.calls[0]?.[0]).toContain('Line 1: long audit trail content');
+      expect(await screen.findByRole('button', { name: 'Copied' })).toBeTruthy();
+    }
+    finally {
+      Object.defineProperty(navigator, 'clipboard', {
+        value: originalClipboard,
+        configurable: true,
+      });
+    }
   });
 
   it('requires two-step confirmation before emitting delete', async () => {

@@ -28,11 +28,23 @@
     <!-- Terminal-style code block -->
     <div class="mt-10 max-w-2xl">
       <div class="bg-elevated rounded-md border border-muted overflow-hidden">
-        <div class="flex items-center gap-1.5 px-4 py-2.5 border-b border-muted">
-          <span class="w-2.5 h-2.5 rounded-full bg-red-400" />
-          <span class="w-2.5 h-2.5 rounded-full bg-yellow-400" />
-          <span class="w-2.5 h-2.5 rounded-full bg-green-400" />
-          <span class="text-xs text-dimmed ml-2 font-mono">terminal</span>
+        <div class="flex items-center justify-between gap-2 px-4 py-2 border-b border-muted">
+          <div class="flex items-center gap-1.5">
+            <span class="w-2.5 h-2.5 rounded-full bg-red-400" />
+            <span class="w-2.5 h-2.5 rounded-full bg-yellow-400" />
+            <span class="w-2.5 h-2.5 rounded-full bg-green-400" />
+            <span class="text-xs text-dimmed ml-2 font-mono">terminal</span>
+          </div>
+          <UButton
+            color="neutral"
+            variant="ghost"
+            size="xs"
+            :icon="copied ? 'i-heroicons-check' : 'i-heroicons-clipboard-document'"
+            :aria-label="copied ? 'Copied curl command' : 'Copy curl command'"
+            @click="copyCurl"
+          >
+            {{ copied ? 'Copied' : 'Copy' }}
+          </UButton>
         </div>
         <pre class="p-4 text-sm font-mono text-default overflow-x-auto"><code><span class="text-dimmed"># Send a notification</span>
 curl -d <span class="text-primary">"Server backup complete"</span> \
@@ -132,7 +144,7 @@ curl -d <span class="text-primary">"Server backup complete"</span> \
 <script setup lang="ts">
 useSeoMeta({
   title: 'AuditArr — Notification Audit Trail',
-  description: 'Persistent notification history for Sonarr, Radarr, and ntfy.sh-compatible apps.',
+  description: 'Persistent notification history for Sonarr, Radarr, Prowlarr, Zerobyte, Portabase, and ntfy.sh-compatible apps.',
 });
 
 const copied = ref(false);
