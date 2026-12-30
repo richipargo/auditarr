@@ -2,10 +2,59 @@
 @import "@nuxt/ui";
 
 @theme static {
-  --font-sans: 'Inter', system-ui, sans-serif;
-  --font-mono: 'JetBrains Mono', monospace;
+  --font-sans: 'IBM Plex Sans', system-ui, -apple-system, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
 }
 
 :root {
-  --ui-radius: 0.375rem;
+  --ui-header-height: 3rem;
+  --ui-radius: 0.125rem;
+  --ui-container: 84rem;
+}
+
+.light,
+:root {
+  --ui-bg: #ffffff;
+  --ui-bg-muted: #fafafa;
+  --ui-bg-elevated: #f4f4f5;
+  --ui-bg-accented: #e4e4e7;
+  --ui-border: #e4e4e7;
+  --ui-border-muted: #e4e4e7;
+  --ui-border-accented: #d4d4d8;
+  --ui-text-highlighted: #09090b;
+  --ui-text: #27272a;
+  --ui-text-muted: #52525b;
+  --ui-text-dimmed: #71717a;
+}
+
+.dark {
+  --ui-bg: #09090b;
+  --ui-bg-muted: #0e0e11;
+  --ui-bg-elevated: #141417;
+  --ui-bg-accented: #1f1f24;
+  --ui-border: #222227;
+  --ui-border-muted: #222227;
+  --ui-border-accented: #32323a;
+  --ui-text-highlighted: #fafafa;
+  --ui-text: #d4d4d8;
+  --ui-text-muted: #a1a1aa;
+  --ui-text-dimmed: #71717a;
+}
+
+@layer base {
+  html,
+  body {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+}
+
+.swiss-label {
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  line-height: 1rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ui-text-dimmed);
 }

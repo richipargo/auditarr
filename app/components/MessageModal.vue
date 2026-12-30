@@ -2,29 +2,23 @@
   <UModal v-model:open="isOpen" :ui="modalUi">
     <template #title>
       <span class="flex flex-wrap items-center gap-2 mb-2">
-        <UIcon
-          :name="getTopicIcon(message.topic)"
-          class="w-5 h-5 text-dimmed flex-shrink-0"
-        />
         <button
           type="button"
-          class="inline-flex cursor-pointer hover:opacity-80 transition-opacity"
+          class="inline-flex items-center gap-1.5 border border-default bg-muted/60 hover:border-accented px-2 py-0.5 font-mono text-xs text-highlighted cursor-pointer transition-colors"
           :title="`Filter by topic: ${message.topic}`"
           @click="emit('filter-topic', message.topic)"
         >
-          <UBadge
-            :color="getTopicColor(message.topic)"
-            variant="soft"
-            size="sm"
-          >
-            {{ message.topic }}
-          </UBadge>
+          <UIcon
+            :name="getTopicIcon(message.topic)"
+            class="w-3.5 h-3.5 text-muted flex-shrink-0"
+          />
+          <span>{{ message.topic }}</span>
         </button>
         <UBadge
           v-if="message.priority !== 3"
           :color="getPriorityBadgeColor(message.priority)"
-          variant="soft"
-          size="sm"
+          variant="outline"
+          size="xs"
         >
           {{ getPriorityLabel(message.priority) }}
         </UBadge>
@@ -56,7 +50,7 @@
           target="_blank"
           rel="noopener noreferrer"
           :class="heroChips.length > 0 ? 'sm:row-span-2' : ''"
-          class="block rounded-lg border border-default overflow-hidden transition-all hover:ring-2 hover:ring-primary/50"
+          class="block border border-default overflow-hidden transition-colors hover:border-accented"
         >
           <img
             :src="heroPoster"
@@ -67,19 +61,17 @@
           >
         </a>
         <div v-if="heroChips.length > 0" class="min-w-0 flex flex-wrap gap-1.5 self-start">
-          <UBadge
+          <span
             v-for="chip in heroChips"
             :key="chip"
-            color="neutral"
-            variant="subtle"
-            size="sm"
+            class="border border-default bg-muted/50 px-2 py-0.5 font-mono text-xs text-default"
           >
             {{ chip }}
-          </UBadge>
+          </span>
         </div>
         <div
           :class="heroChips.length > 0 ? 'col-span-2 sm:col-span-1 sm:col-start-2' : 'col-span-1'"
-          class="min-w-0 rounded-md bg-elevated/60 ring ring-default/60 p-3.5 sm:p-4"
+          class="min-w-0 border border-default bg-muted/50 p-3.5 sm:p-4"
         >
           <p class="text-sm leading-relaxed text-default whitespace-pre-wrap break-words">
             {{ message.message }}
@@ -88,7 +80,7 @@
       </div>
 
       <!-- Standard message body -->
-      <div v-else class="rounded-md bg-elevated/60 ring ring-default/60 p-4">
+      <div v-else class="border border-default bg-muted/50 p-3.5 sm:p-4">
         <p class="text-sm leading-relaxed text-default whitespace-pre-wrap break-words">
           {{ message.message }}
         </p>
@@ -96,7 +88,7 @@
 
       <!-- Images (excluding hero poster) -->
       <div v-if="galleryImages.length > 0" class="border-t border-default pt-4">
-        <h4 class="text-xs font-semibold text-dimmed uppercase tracking-wider mb-3">
+        <h4 class="swiss-label mb-3">
           Images
         </h4>
         <div class="flex flex-wrap gap-3">
@@ -106,7 +98,7 @@
             :href="img"
             target="_blank"
             rel="noopener noreferrer"
-            class="block rounded-lg border border-default overflow-hidden transition-all hover:ring-2 hover:ring-primary/50"
+            class="block border border-default overflow-hidden transition-colors hover:border-accented"
           >
             <img
               :src="img"
@@ -121,7 +113,7 @@
 
       <!-- External Links -->
       <div v-if="extractedLinks.length > 0" class="border-t border-default pt-4">
-        <h4 class="text-xs font-semibold text-dimmed uppercase tracking-wider mb-3">
+        <h4 class="swiss-label mb-3">
           Links
         </h4>
         <div class="flex flex-wrap gap-2">
@@ -142,7 +134,7 @@
 
       <!-- Tags (clickable to filter) -->
       <div v-if="message.tags?.length" class="border-t border-default pt-4">
-        <h4 class="text-xs font-semibold text-dimmed uppercase tracking-wider mb-3">
+        <h4 class="swiss-label mb-3">
           Tags
         </h4>
         <div class="flex flex-wrap gap-1.5">
@@ -150,48 +142,42 @@
             v-for="tag in message.tags"
             :key="tag"
             type="button"
-            class="inline-flex cursor-pointer hover:opacity-80 transition-opacity"
+            class="inline-flex border border-default bg-muted/50 hover:border-accented px-2 py-0.5 font-mono text-xs text-default hover:text-highlighted cursor-pointer transition-colors"
             :title="`Filter by tag: ${tag}`"
             @click="emit('filter-tag', tag)"
           >
-            <UBadge
-              color="neutral"
-              variant="subtle"
-              size="sm"
-            >
-              {{ tag }}
-            </UBadge>
+            {{ tag }}
           </button>
         </div>
       </div>
 
       <!-- Metadata -->
       <div class="border-t border-default pt-4">
-        <h4 class="text-xs font-semibold text-dimmed uppercase tracking-wider mb-3">
+        <h4 class="swiss-label mb-3">
           Details
         </h4>
         <dl class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3 text-sm">
           <div class="min-w-0">
-            <dt class="text-muted">Message ID</dt>
+            <dt class="font-mono text-[11px] uppercase tracking-[0.06em] text-dimmed">Message ID</dt>
             <dd class="font-mono text-sm text-highlighted mt-0.5 break-all">
               {{ message.id }}
             </dd>
           </div>
           <div class="min-w-0">
-            <dt class="text-muted">Priority</dt>
+            <dt class="font-mono text-[11px] uppercase tracking-[0.06em] text-dimmed">Priority</dt>
             <dd class="text-sm text-highlighted mt-0.5">
               {{ getPriorityLabel(message.priority) }} ({{ message.priority }}/5)
             </dd>
           </div>
           <div class="min-w-0">
-            <dt class="text-muted">Topic</dt>
+            <dt class="font-mono text-[11px] uppercase tracking-[0.06em] text-dimmed">Topic</dt>
             <dd class="text-sm text-highlighted mt-0.5 break-words">
               {{ message.topic }}
             </dd>
           </div>
           <div class="min-w-0">
-            <dt class="text-muted">Sent</dt>
-            <dd class="text-sm text-highlighted mt-0.5">
+            <dt class="font-mono text-[11px] uppercase tracking-[0.06em] text-dimmed">Sent</dt>
+            <dd class="font-mono text-xs text-highlighted mt-0.5 tabular-nums">
               {{ new Date(message.time).toLocaleString() }}
             </dd>
           </div>
@@ -203,292 +189,292 @@
         v-if="hasRichMetadata"
         class="border-t border-default pt-4"
       >
-        <h4 class="text-xs font-semibold text-dimmed uppercase tracking-wider mb-3">
+        <h4 class="swiss-label mb-3">
           {{ metadataSectionTitle }}
         </h4>
         <dl class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3 text-sm">
           <div v-if="message.metadata?.quality" class="min-w-0">
-            <dt class="text-muted">Quality</dt>
+            <dt class="font-mono text-[11px] uppercase tracking-[0.06em] text-dimmed">Quality</dt>
             <dd class="text-sm text-highlighted mt-0.5 break-words">
               {{ message.metadata.quality }}
             </dd>
           </div>
 
           <div v-if="message.metadata?.size" class="min-w-0">
-            <dt class="text-muted">Size</dt>
+            <dt class="font-mono text-[11px] uppercase tracking-[0.06em] text-dimmed">Size</dt>
             <dd class="text-sm text-highlighted mt-0.5">
               {{ message.metadata.size }}
             </dd>
           </div>
 
           <div v-if="message.metadata?.releaseGroup" class="min-w-0">
-            <dt class="text-muted">Release Group</dt>
+            <dt class="font-mono text-[11px] uppercase tracking-[0.06em] text-dimmed">Release Group</dt>
             <dd class="text-sm text-highlighted mt-0.5 break-words">
               {{ message.metadata.releaseGroup }}
             </dd>
           </div>
 
           <div v-if="message.metadata?.indexer" class="min-w-0">
-            <dt class="text-muted">Indexer</dt>
+            <dt class="font-mono text-[11px] uppercase tracking-[0.06em] text-dimmed">Indexer</dt>
             <dd class="text-sm text-highlighted mt-0.5 break-words">
               {{ message.metadata.indexer }}
             </dd>
           </div>
 
           <div v-if="message.metadata?.downloadClient" class="min-w-0">
-            <dt class="text-muted">Download Client</dt>
+            <dt class="font-mono text-[11px] uppercase tracking-[0.06em] text-dimmed">Download Client</dt>
             <dd class="text-sm text-highlighted mt-0.5 break-words">
               {{ message.metadata.downloadClient }}
             </dd>
           </div>
 
           <div v-if="message.metadata?.source" class="min-w-0">
-            <dt class="text-muted">Source</dt>
+            <dt class="font-mono text-[11px] uppercase tracking-[0.06em] text-dimmed">Source</dt>
             <dd class="text-sm text-highlighted mt-0.5 break-words">
               {{ message.metadata.source }}
             </dd>
           </div>
 
           <div v-if="message.metadata?.seriesName" class="min-w-0">
-            <dt class="text-muted">Series</dt>
+            <dt class="font-mono text-[11px] uppercase tracking-[0.06em] text-dimmed">Series</dt>
             <dd class="text-sm text-highlighted mt-0.5 break-words">
               {{ message.metadata.seriesName }}
             </dd>
           </div>
 
           <div v-if="message.metadata?.episodeTitle" class="min-w-0">
-            <dt class="text-muted">Episode</dt>
+            <dt class="font-mono text-[11px] uppercase tracking-[0.06em] text-dimmed">Episode</dt>
             <dd class="text-sm text-highlighted mt-0.5 break-words">
               {{ message.metadata.episodeTitle }}
             </dd>
           </div>
 
           <div v-if="formattedEpisodeNumber" class="min-w-0">
-            <dt class="text-muted">Episode #</dt>
+            <dt class="font-mono text-[11px] uppercase tracking-[0.06em] text-dimmed">Episode #</dt>
             <dd class="text-sm text-highlighted mt-0.5">
               {{ formattedEpisodeNumber }}
             </dd>
           </div>
 
           <div v-if="message.metadata?.movieTitle" class="min-w-0">
-            <dt class="text-muted">Movie</dt>
+            <dt class="font-mono text-[11px] uppercase tracking-[0.06em] text-dimmed">Movie</dt>
             <dd class="text-sm text-highlighted mt-0.5 break-words">
               {{ message.metadata.movieTitle }}
             </dd>
           </div>
 
           <div v-if="message.metadata?.movieYear" class="min-w-0">
-            <dt class="text-muted">Year</dt>
+            <dt class="font-mono text-[11px] uppercase tracking-[0.06em] text-dimmed">Year</dt>
             <dd class="text-sm text-highlighted mt-0.5">
               {{ message.metadata.movieYear }}
             </dd>
           </div>
 
           <div v-if="message.metadata?.customFormatScore !== undefined" class="min-w-0">
-            <dt class="text-muted">CF Score</dt>
+            <dt class="font-mono text-[11px] uppercase tracking-[0.06em] text-dimmed">CF Score</dt>
             <dd class="text-sm text-highlighted mt-0.5">
               {{ message.metadata.customFormatScore }}
             </dd>
           </div>
 
           <div v-if="message.metadata?.fileName" class="min-w-0 sm:col-span-2">
-            <dt class="text-muted">File Name</dt>
+            <dt class="font-mono text-[11px] uppercase tracking-[0.06em] text-dimmed">File Name</dt>
             <dd class="font-mono text-sm text-highlighted mt-0.5 break-all">
               {{ message.metadata.fileName }}
             </dd>
           </div>
 
           <div v-if="message.metadata?.categories?.length" class="min-w-0">
-            <dt class="text-muted">Categories</dt>
+            <dt class="font-mono text-[11px] uppercase tracking-[0.06em] text-dimmed">Categories</dt>
             <dd class="text-sm text-highlighted mt-0.5 break-words">
               {{ message.metadata.categories.join(', ') }}
             </dd>
           </div>
 
           <div v-if="message.metadata?.indexerFlags?.length" class="min-w-0">
-            <dt class="text-muted">Indexer Flags</dt>
+            <dt class="font-mono text-[11px] uppercase tracking-[0.06em] text-dimmed">Indexer Flags</dt>
             <dd class="text-sm text-highlighted mt-0.5 break-words">
               {{ message.metadata.indexerFlags.join(', ') }}
             </dd>
           </div>
 
           <div v-if="message.metadata?.genres?.length" class="min-w-0">
-            <dt class="text-muted">Genres</dt>
+            <dt class="font-mono text-[11px] uppercase tracking-[0.06em] text-dimmed">Genres</dt>
             <dd class="text-sm text-highlighted mt-0.5 break-words">
               {{ message.metadata.genres.join(', ') }}
             </dd>
           </div>
 
           <div v-if="message.metadata?.grabTrigger" class="min-w-0">
-            <dt class="text-muted">Trigger</dt>
+            <dt class="font-mono text-[11px] uppercase tracking-[0.06em] text-dimmed">Trigger</dt>
             <dd class="text-sm text-highlighted mt-0.5 break-words">
               {{ message.metadata.grabTrigger }}
             </dd>
           </div>
 
           <div v-if="message.metadata?.host" class="min-w-0">
-            <dt class="text-muted">Host</dt>
+            <dt class="font-mono text-[11px] uppercase tracking-[0.06em] text-dimmed">Host</dt>
             <dd class="text-sm text-highlighted mt-0.5 break-words">
               {{ message.metadata.host }}
             </dd>
           </div>
 
           <div v-if="message.metadata?.healthType" class="min-w-0">
-            <dt class="text-muted">Health Check</dt>
+            <dt class="font-mono text-[11px] uppercase tracking-[0.06em] text-dimmed">Health Check</dt>
             <dd class="text-sm text-highlighted mt-0.5 break-words">
               {{ message.metadata.healthType }}
             </dd>
           </div>
 
           <div v-if="formattedVersionChange" class="min-w-0">
-            <dt class="text-muted">Version</dt>
+            <dt class="font-mono text-[11px] uppercase tracking-[0.06em] text-dimmed">Version</dt>
             <dd class="font-mono text-sm text-highlighted mt-0.5 break-all">
               {{ formattedVersionChange }}
             </dd>
           </div>
 
           <div v-if="formattedPublishDate" class="min-w-0">
-            <dt class="text-muted">Published</dt>
+            <dt class="font-mono text-[11px] uppercase tracking-[0.06em] text-dimmed">Published</dt>
             <dd class="text-sm text-highlighted mt-0.5">
               {{ formattedPublishDate }}
             </dd>
           </div>
 
           <div v-if="message.metadata?.filePath" class="min-w-0 sm:col-span-2">
-            <dt class="text-muted">Path</dt>
+            <dt class="font-mono text-[11px] uppercase tracking-[0.06em] text-dimmed">Path</dt>
             <dd class="font-mono text-sm text-highlighted mt-0.5 break-all">
               {{ message.metadata.filePath }}
             </dd>
           </div>
 
           <div v-if="message.metadata?.eventName" class="min-w-0">
-            <dt class="text-muted">Event</dt>
+            <dt class="font-mono text-[11px] uppercase tracking-[0.06em] text-dimmed">Event</dt>
             <dd class="font-mono text-sm text-highlighted mt-0.5 break-all">
               {{ message.metadata.eventName }}
             </dd>
           </div>
 
           <div v-if="message.metadata?.level" class="min-w-0">
-            <dt class="text-muted">Level</dt>
+            <dt class="font-mono text-[11px] uppercase tracking-[0.06em] text-dimmed">Level</dt>
             <dd class="text-sm text-highlighted mt-0.5">
               {{ message.metadata.level }}
             </dd>
           </div>
 
           <div v-if="message.metadata?.status" class="min-w-0">
-            <dt class="text-muted">Status</dt>
+            <dt class="font-mono text-[11px] uppercase tracking-[0.06em] text-dimmed">Status</dt>
             <dd class="text-sm text-highlighted mt-0.5">
               {{ message.metadata.status }}
             </dd>
           </div>
 
           <div v-if="message.metadata?.backupPhase" class="min-w-0">
-            <dt class="text-muted">Phase</dt>
+            <dt class="font-mono text-[11px] uppercase tracking-[0.06em] text-dimmed">Phase</dt>
             <dd class="text-sm text-highlighted mt-0.5">
               {{ message.metadata.backupPhase }}
             </dd>
           </div>
 
           <div v-if="message.metadata?.volume" class="min-w-0">
-            <dt class="text-muted">Volume</dt>
+            <dt class="font-mono text-[11px] uppercase tracking-[0.06em] text-dimmed">Volume</dt>
             <dd class="text-sm text-highlighted mt-0.5 break-words">
               {{ message.metadata.volume }}
             </dd>
           </div>
 
           <div v-if="message.metadata?.repository" class="min-w-0">
-            <dt class="text-muted">Repository</dt>
+            <dt class="font-mono text-[11px] uppercase tracking-[0.06em] text-dimmed">Repository</dt>
             <dd class="text-sm text-highlighted mt-0.5 break-words">
               {{ message.metadata.repository }}
             </dd>
           </div>
 
           <div v-if="message.metadata?.schedule" class="min-w-0">
-            <dt class="text-muted">Schedule</dt>
+            <dt class="font-mono text-[11px] uppercase tracking-[0.06em] text-dimmed">Schedule</dt>
             <dd class="text-sm text-highlighted mt-0.5 break-words">
               {{ message.metadata.schedule }}
             </dd>
           </div>
 
           <div v-if="message.metadata?.databaseName" class="min-w-0">
-            <dt class="text-muted">Database</dt>
+            <dt class="font-mono text-[11px] uppercase tracking-[0.06em] text-dimmed">Database</dt>
             <dd class="text-sm text-highlighted mt-0.5 break-words">
               {{ message.metadata.databaseName }}
             </dd>
           </div>
 
           <div v-if="message.metadata?.agent" class="min-w-0">
-            <dt class="text-muted">Agent</dt>
+            <dt class="font-mono text-[11px] uppercase tracking-[0.06em] text-dimmed">Agent</dt>
             <dd class="text-sm text-highlighted mt-0.5 break-words">
               {{ message.metadata.agent }}
             </dd>
           </div>
 
           <div v-if="message.metadata?.duration" class="min-w-0">
-            <dt class="text-muted">Duration</dt>
+            <dt class="font-mono text-[11px] uppercase tracking-[0.06em] text-dimmed">Duration</dt>
             <dd class="text-sm text-highlighted mt-0.5">
               {{ message.metadata.duration }}
             </dd>
           </div>
 
           <div v-if="message.metadata?.filesProcessed" class="min-w-0">
-            <dt class="text-muted">Files Processed</dt>
+            <dt class="font-mono text-[11px] uppercase tracking-[0.06em] text-dimmed">Files Processed</dt>
             <dd class="text-sm text-highlighted mt-0.5">
               {{ message.metadata.filesProcessed }}
             </dd>
           </div>
 
           <div v-if="message.metadata?.snapshotId" class="min-w-0">
-            <dt class="text-muted">Snapshot</dt>
+            <dt class="font-mono text-[11px] uppercase tracking-[0.06em] text-dimmed">Snapshot</dt>
             <dd class="font-mono text-sm text-highlighted mt-0.5 break-all">
               {{ message.metadata.snapshotId }}
             </dd>
           </div>
 
           <div v-if="message.metadata?.jobId" class="min-w-0">
-            <dt class="text-muted">Job ID</dt>
+            <dt class="font-mono text-[11px] uppercase tracking-[0.06em] text-dimmed">Job ID</dt>
             <dd class="font-mono text-sm text-highlighted mt-0.5 break-all">
               {{ message.metadata.jobId }}
             </dd>
           </div>
 
           <div v-if="message.metadata?.actor" class="min-w-0">
-            <dt class="text-muted">Actor</dt>
+            <dt class="font-mono text-[11px] uppercase tracking-[0.06em] text-dimmed">Actor</dt>
             <dd class="text-sm text-highlighted mt-0.5 break-words">
               {{ message.metadata.actor }}
             </dd>
           </div>
 
           <div v-if="message.metadata?.target" class="min-w-0">
-            <dt class="text-muted">Target</dt>
+            <dt class="font-mono text-[11px] uppercase tracking-[0.06em] text-dimmed">Target</dt>
             <dd class="text-sm text-highlighted mt-0.5 break-words">
               {{ message.metadata.target }}
             </dd>
           </div>
 
           <div v-if="message.metadata?.bookTitle" class="min-w-0">
-            <dt class="text-muted">Book</dt>
+            <dt class="font-mono text-[11px] uppercase tracking-[0.06em] text-dimmed">Book</dt>
             <dd class="text-sm text-highlighted mt-0.5 break-words">
               {{ message.metadata.bookTitle }}
             </dd>
           </div>
 
           <div v-if="message.metadata?.author" class="min-w-0">
-            <dt class="text-muted">Author</dt>
+            <dt class="font-mono text-[11px] uppercase tracking-[0.06em] text-dimmed">Author</dt>
             <dd class="text-sm text-highlighted mt-0.5 break-words">
               {{ message.metadata.author }}
             </dd>
           </div>
 
           <div v-if="message.metadata?.format" class="min-w-0">
-            <dt class="text-muted">Format</dt>
+            <dt class="font-mono text-[11px] uppercase tracking-[0.06em] text-dimmed">Format</dt>
             <dd class="text-sm text-highlighted mt-0.5 break-words">
               {{ message.metadata.format }}
             </dd>
           </div>
 
           <div v-if="message.metadata?.contentType" class="min-w-0">
-            <dt class="text-muted">Content Type</dt>
+            <dt class="font-mono text-[11px] uppercase tracking-[0.06em] text-dimmed">Content Type</dt>
             <dd class="text-sm text-highlighted mt-0.5 break-words">
               {{ message.metadata.contentType }}
             </dd>
@@ -501,7 +487,7 @@
         v-if="message.click || message.actions?.length"
         class="border-t border-default pt-4"
       >
-        <h4 class="text-xs font-semibold text-dimmed uppercase tracking-wider mb-3">
+        <h4 class="swiss-label mb-3">
           Actions
         </h4>
         <div class="flex flex-wrap gap-2">
@@ -557,14 +543,14 @@
             class="w-full justify-between px-3 py-2"
             :aria-expanded="rawPayloadOpen"
           >
-            <span class="flex items-center gap-2 text-xs font-semibold text-dimmed uppercase tracking-wider">
-              <UIcon name="i-heroicons-code-bracket" class="w-4 h-4 flex-shrink-0" />
+            <span class="flex items-center gap-2 swiss-label">
+              <UIcon name="i-heroicons-code-bracket" class="w-3.5 h-3.5 flex-shrink-0" />
               Raw JSON Payload
             </span>
             <span class="flex items-center gap-2">
-              <UBadge color="neutral" variant="subtle" size="sm">
+              <span class="border border-default bg-muted/50 px-1.5 py-0.5 font-mono text-[10px] text-muted tabular-nums">
                 {{ rawPayloadKeyCount }} {{ rawPayloadKeyCount === 1 ? 'key' : 'keys' }}
-              </UBadge>
+              </span>
               <UIcon
                 name="i-heroicons-chevron-down"
                 class="w-4 h-4 text-dimmed transition-transform duration-200"
@@ -574,7 +560,7 @@
           </UButton>
 
           <template #content>
-            <div class="mt-2 rounded-md border border-default overflow-hidden">
+            <div class="mt-2 border border-default overflow-hidden">
               <div class="flex items-center justify-between gap-2 px-3 py-1.5 border-b border-default bg-elevated/40">
                 <span class="text-xs text-muted font-mono">application/json</span>
                 <UButton
@@ -669,7 +655,7 @@
 <script setup lang="ts">
 import type { Action, MessageResponse, RichMetadata } from '~/utils/api';
 import { formatRelativeTime } from '~/utils/formatTime';
-import { getTopicIcon, getTopicColor } from '~/utils/topicIcons';
+import { getTopicIcon } from '~/utils/topicIcons';
 
 defineOptions({ inheritAttrs: false });
 
@@ -787,7 +773,7 @@ const modalUi = computed(() => ({
   title: 'text-base font-semibold text-highlighted',
   description: 'mt-1 text-sm text-muted',
   body: 'flex-1 min-h-0 overflow-y-auto overscroll-contain p-3.5 sm:p-6 space-y-4 sm:space-y-5',
-  footer: 'shrink-0 flex flex-wrap items-center justify-between gap-2 p-3 sm:px-6 sm:py-4 bg-elevated/40',
+  footer: 'shrink-0 flex flex-wrap items-center justify-between gap-2 p-3 sm:px-6 sm:py-3.5 bg-muted/40 border-t border-default',
 }));
 
 const copyMessage = async () => {

@@ -1,29 +1,31 @@
 <template>
-  <UContainer class="py-5 sm:py-8">
-    <!-- Header -->
-    <div class="flex flex-wrap items-center justify-between gap-3 mb-5 sm:mb-6">
+  <UContainer class="py-5 sm:py-6">
+    <!-- Top Header Strip -->
+    <div class="border-b border-default pb-4 mb-5 flex flex-wrap items-end justify-between gap-3">
       <div>
-        <h1 class="text-xl font-semibold text-highlighted tracking-tight">
+        <p class="swiss-label">
+          Audit Log / Stream
+        </p>
+        <h1 class="text-xl font-semibold text-highlighted tracking-tight mt-1">
           Messages
         </h1>
-        <p class="text-sm text-muted mt-0.5">
-          {{ total }} total across {{ topics.length }} {{ topics.length === 1 ? 'topic' : 'topics' }}
+        <p class="font-mono text-xs text-muted mt-1 tabular-nums">
+          {{ total.toLocaleString() }} total &middot; {{ topics.length }} {{ topics.length === 1 ? 'topic' : 'topics' }}
         </p>
       </div>
 
       <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
         <UButton
-          :color="liveButtonColor"
-          :variant="liveEnabled ? 'soft' : 'outline'"
+          color="neutral"
+          variant="outline"
           size="sm"
-          :icon="liveButtonIcon"
           :title="liveButtonTitle"
           @click="toggleLive"
         >
-          <span class="inline-flex items-center gap-1.5">
+          <span class="inline-flex items-center gap-1.5 font-mono text-xs">
             <span
-              v-if="sseState === 'connected'"
-              class="w-1.5 h-1.5 rounded-full bg-success animate-pulse"
+              class="w-1.5 h-1.5 shrink-0"
+              :class="liveSquareClass"
             />
             {{ liveButtonLabel }}
           </span>
@@ -38,7 +40,7 @@
           title="Refresh (shortcut: r)"
           @click="manualRefresh"
         >
-          Refresh
+          <span class="font-mono text-xs">Refresh</span>
         </UButton>
 
         <UDropdownMenu :items="exportItems">
@@ -49,14 +51,14 @@
             icon="i-heroicons-arrow-down-tray"
             trailing-icon="i-heroicons-chevron-down"
           >
-            Export
+            <span class="font-mono text-xs">Export</span>
           </UButton>
         </UDropdownMenu>
       </div>
     </div>
 
     <!-- Filters -->
-    <div class="rounded-lg border border-default bg-elevated/40 p-3 sm:p-4 mb-5">
+    <div class="border border-default bg-muted/40 p-3 sm:p-4 mb-4">
       <div class="grid grid-cols-2 lg:grid-cols-6 gap-2.5 sm:gap-3">
         <UFormField label="Topic" size="sm" class="col-span-1">
           <USelect
@@ -129,20 +131,24 @@
       <div class="flex flex-wrap items-center justify-between gap-2 mt-3 pt-3 border-t border-default/60">
         <!-- Quick date presets -->
         <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Date range presets">
-          <span class="text-xs text-muted mr-1">Range:</span>
-          <UButton
-            v-for="preset in datePresets"
-            :key="preset.id"
-            :color="activeDatePreset === preset.id ? 'primary' : 'neutral'"
-            :variant="activeDatePreset === preset.id ? 'soft' : 'ghost'"
-            size="xs"
-            @click="applyDatePreset(preset.id)"
-          >
-            {{ preset.label }}
-          </UButton>
-          <span class="hidden md:inline-flex items-center gap-1 text-xs text-dimmed ml-2">
-            <kbd class="font-mono bg-default border border-default rounded px-1">/</kbd> search
-            <kbd class="font-mono bg-default border border-default rounded px-1 ml-1">r</kbd> refresh
+          <span class="swiss-label mr-1">Range</span>
+          <div class="inline-flex items-center border border-default bg-default divide-x divide-default">
+            <button
+              v-for="preset in datePresets"
+              :key="preset.id"
+              type="button"
+              class="px-2 py-1 font-mono text-[11px] transition-colors cursor-pointer"
+              :class="activeDatePreset === preset.id
+                ? 'bg-inverted text-inverted font-medium'
+                : 'text-muted hover:text-highlighted hover:bg-muted'"
+              @click="applyDatePreset(preset.id)"
+            >
+              {{ preset.label }}
+            </button>
+          </div>
+          <span class="hidden md:inline-flex items-center gap-1 font-mono text-[11px] text-dimmed ml-2">
+            <kbd class="bg-default border border-default px-1">/</kbd> search
+            <kbd class="bg-default border border-default px-1 ml-1">r</kbd> refresh
           </span>
         </div>
 
@@ -194,61 +200,54 @@
       </div>
     </div>
 
-    <!-- Stats — clickable SQL-aggregated totals matching active filters -->
-    <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3 mb-5">
+    <!-- Unified hairline metrics strip — clickable SQL-aggregated totals matching active filters -->
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-px bg-(--ui-border) border border-default mb-4">
       <button
         type="button"
-        class="rounded-lg border border-default bg-default px-3 py-2.5 sm:px-4 sm:py-3 flex items-center gap-2.5 sm:gap-3 text-left transition-colors hover:bg-elevated/50 cursor-pointer"
+        class="bg-default px-3.5 py-2.5 sm:px-4 sm:py-3 flex flex-col gap-0.5 text-left transition-colors hover:bg-muted cursor-pointer border-t-2 border-t-transparent"
         :title="hasActiveFilters ? 'Clear all filters' : 'Total messages'"
         @click="hasActiveFilters && clearFilters()"
       >
-        <UIcon name="i-heroicons-inbox" class="w-5 h-5 text-primary flex-shrink-0" />
-        <div class="min-w-0">
-          <p class="text-base sm:text-lg font-semibold text-highlighted leading-tight">{{ total }}</p>
-          <p class="text-xs text-muted">messages</p>
-        </div>
+        <span class="swiss-label">messages</span>
+        <span class="text-lg sm:text-xl font-semibold font-mono text-highlighted leading-tight tabular-nums">{{ total.toLocaleString() }}</span>
       </button>
 
       <button
         type="button"
-        class="rounded-lg border border-default bg-default px-3 py-2.5 sm:px-4 sm:py-3 flex items-center gap-2.5 sm:gap-3 text-left transition-colors hover:bg-elevated/50 cursor-pointer"
-        :class="{ 'ring-1 ring-info': Boolean(selectedTopic) }"
+        class="bg-default px-3.5 py-2.5 sm:px-4 sm:py-3 flex flex-col gap-0.5 text-left transition-colors hover:bg-muted cursor-pointer border-t-2"
+        :class="selectedTopic ? 'border-t-highlighted bg-elevated/60' : 'border-t-transparent'"
         :title="selectedTopic ? 'Clear topic filter' : 'Total topics'"
         @click="selectedTopic && (filters.topic = 'all')"
       >
-        <UIcon name="i-heroicons-rectangle-stack" class="w-5 h-5 text-info flex-shrink-0" />
-        <div class="min-w-0">
-          <p class="text-base sm:text-lg font-semibold text-highlighted leading-tight">{{ topics.length }}</p>
-          <p class="text-xs text-muted">topics</p>
-        </div>
+        <span class="swiss-label">topics</span>
+        <span class="text-lg sm:text-xl font-semibold font-mono text-highlighted leading-tight tabular-nums">{{ topics.length.toLocaleString() }}</span>
       </button>
 
       <button
         type="button"
-        class="rounded-lg border border-default bg-default px-3 py-2.5 sm:px-4 sm:py-3 flex items-center gap-2.5 sm:gap-3 text-left transition-colors hover:bg-elevated/50 cursor-pointer"
-        :class="{ 'ring-1 ring-warning': filters.priority === '4+' }"
+        class="bg-default px-3.5 py-2.5 sm:px-4 sm:py-3 flex flex-col gap-0.5 text-left transition-colors hover:bg-muted cursor-pointer border-t-2"
+        :class="filters.priority === '4+' ? 'border-t-warning bg-elevated/60' : 'border-t-transparent'"
         title="Toggle High & Urgent (4+) filter"
         @click="toggleHighPriorityFilter"
       >
-        <UIcon name="i-heroicons-exclamation-triangle" class="w-5 h-5 text-warning flex-shrink-0" />
-        <div class="min-w-0">
-          <p class="text-base sm:text-lg font-semibold text-highlighted leading-tight">{{ highPriorityCount }}</p>
-          <p class="text-xs text-muted">high priority</p>
-        </div>
+        <span class="swiss-label">high priority</span>
+        <span
+          class="text-lg sm:text-xl font-semibold font-mono leading-tight tabular-nums"
+          :class="highPriorityCount > 0 ? 'text-warning' : 'text-highlighted'"
+        >
+          {{ highPriorityCount.toLocaleString() }}
+        </span>
       </button>
 
       <button
         type="button"
-        class="rounded-lg border border-default bg-default px-3 py-2.5 sm:px-4 sm:py-3 flex items-center gap-2.5 sm:gap-3 text-left transition-colors hover:bg-elevated/50 cursor-pointer"
-        :class="{ 'ring-1 ring-success': activeDatePreset === '24h' }"
+        class="bg-default px-3.5 py-2.5 sm:px-4 sm:py-3 flex flex-col gap-0.5 text-left transition-colors hover:bg-muted cursor-pointer border-t-2"
+        :class="activeDatePreset === '24h' ? 'border-t-highlighted bg-elevated/60' : 'border-t-transparent'"
         title="Toggle last 24h filter"
         @click="toggleLast24hFilter"
       >
-        <UIcon name="i-heroicons-clock" class="w-5 h-5 text-success flex-shrink-0" />
-        <div class="min-w-0">
-          <p class="text-base sm:text-lg font-semibold text-highlighted leading-tight">{{ recentCount }}</p>
-          <p class="text-xs text-muted">in last 24h</p>
-        </div>
+        <span class="swiss-label">in last 24h</span>
+        <span class="text-lg sm:text-xl font-semibold font-mono text-highlighted leading-tight tabular-nums">{{ recentCount.toLocaleString() }}</span>
       </button>
     </div>
 
@@ -258,7 +257,7 @@
       <UAlert
         v-if="error"
         color="error"
-        variant="soft"
+        variant="outline"
         icon="i-heroicons-exclamation-circle"
         title="Failed to load messages"
         :description="error.message"
@@ -268,7 +267,7 @@
           <div class="flex items-center gap-2">
             <UButton
               v-if="isAuthError"
-              color="primary"
+              color="neutral"
               variant="solid"
               size="xs"
               icon="i-heroicons-key"
@@ -289,36 +288,34 @@
       </UAlert>
 
       <!-- Initial loading skeleton -->
-      <UCard v-else-if="loading && messages.length === 0" :ui="{ body: 'p-0 sm:p-0' }">
-        <div class="divide-y divide-default">
-          <div
-            v-for="row in 5"
-            :key="row"
-            class="flex items-center gap-4 px-4 py-4"
-          >
-            <USkeleton class="h-4 w-4 rounded flex-shrink-0" />
-            <USkeleton class="h-3 w-3 rounded-full flex-shrink-0" />
-            <USkeleton class="h-5 w-24 rounded-md flex-shrink-0" />
-            <div class="flex-1 space-y-2 min-w-0">
-              <USkeleton class="h-4 w-2/3" />
-              <USkeleton class="h-3 w-1/2" />
-            </div>
-            <USkeleton class="h-4 w-16 hidden sm:block flex-shrink-0" />
+      <div v-else-if="loading && messages.length === 0" class="border border-default bg-default divide-y divide-default">
+        <div
+          v-for="row in 5"
+          :key="row"
+          class="flex items-center gap-4 px-4 py-4"
+        >
+          <USkeleton class="h-4 w-4 flex-shrink-0" />
+          <USkeleton class="h-2 w-2 flex-shrink-0" />
+          <USkeleton class="h-4 w-24 flex-shrink-0" />
+          <div class="flex-1 space-y-2 min-w-0">
+            <USkeleton class="h-4 w-2/3" />
+            <USkeleton class="h-3 w-1/2" />
           </div>
+          <USkeleton class="h-3 w-16 hidden sm:block flex-shrink-0" />
         </div>
-      </UCard>
+      </div>
 
       <!-- Empty -->
-      <div v-else-if="messages.length === 0" class="rounded-lg border border-dashed border-default flex flex-col items-center justify-center py-16 px-4 text-center">
-        <UIcon name="i-heroicons-inbox" class="w-10 h-10 text-dimmed mb-3" />
+      <div v-else-if="messages.length === 0" class="border border-default bg-muted/20 flex flex-col items-center justify-center py-16 px-4 text-center">
+        <UIcon name="i-heroicons-inbox" class="w-8 h-8 text-dimmed mb-3" />
         <p class="font-medium text-default">No messages found</p>
         <p v-if="!hasActiveFilters" class="text-sm text-muted mt-1 max-w-sm">
-          Incoming notifications sent to <code class="font-mono text-default bg-elevated px-1 rounded">/api/{topic}</code>
-          or <code class="font-mono text-default bg-elevated px-1 rounded">/api/webhooks/{source}</code> will appear here.
+          Incoming notifications sent to <code class="font-mono text-default bg-elevated px-1">/api/{topic}</code>
+          or <code class="font-mono text-default bg-elevated px-1">/api/webhooks/{source}</code> will appear here.
         </p>
         <UButton
           v-if="hasActiveFilters"
-          variant="ghost"
+          variant="outline"
           color="neutral"
           size="sm"
           class="mt-3"
@@ -333,9 +330,9 @@
         <!-- Bulk selection bar -->
         <div
           v-if="selectedIds.length > 0"
-          class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-primary/40 bg-primary/5 px-4 py-2.5 mb-3"
+          class="flex flex-wrap items-center justify-between gap-3 border border-accented bg-elevated px-4 py-2 mb-3"
         >
-          <span class="text-sm font-medium text-highlighted">
+          <span class="font-mono text-xs font-medium text-highlighted tabular-nums">
             {{ selectedIds.length }} selected
           </span>
 
@@ -589,16 +586,10 @@ const liveButtonLabel = computed(() => {
   return 'Connecting';
 });
 
-const liveButtonColor = computed<'success' | 'warning' | 'neutral'>(() => {
-  if (!liveEnabled.value || sseState.value === 'paused') return 'neutral';
-  if (sseState.value === 'connected') return 'success';
-  return 'warning';
-});
-
-const liveButtonIcon = computed(() => {
-  if (!liveEnabled.value || sseState.value === 'paused') return 'i-heroicons-pause';
-  if (sseState.value === 'connected') return 'i-heroicons-signal';
-  return 'i-heroicons-arrow-path';
+const liveSquareClass = computed(() => {
+  if (!liveEnabled.value || sseState.value === 'paused') return 'bg-accented';
+  if (sseState.value === 'connected') return 'bg-success';
+  return 'bg-warning';
 });
 
 const liveButtonTitle = computed(() => {

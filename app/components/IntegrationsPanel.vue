@@ -1,12 +1,12 @@
 <template>
-  <section :class="embedded ? 'space-y-4' : 'rounded-lg border border-default bg-elevated/30 p-4 sm:p-6 space-y-5'">
-    <div v-if="!embedded" class="flex flex-wrap items-start justify-between gap-3">
+  <section :class="embedded ? 'space-y-4' : 'border border-default bg-default p-4 sm:p-5 space-y-4'">
+    <div v-if="!embedded" class="flex flex-wrap items-start justify-between gap-3 pb-3 border-b border-default">
       <div>
-        <h2 class="text-sm font-semibold text-dimmed uppercase tracking-wider">
+        <h2 class="swiss-label">
           Interactive Setup
         </h2>
-        <p class="text-sm text-muted mt-1">
-          Copy-ready endpoints using <code class="font-mono text-default bg-elevated px-1.5 py-0.5 rounded">{{ origin }}</code>
+        <p class="text-xs font-mono text-muted mt-1">
+          {{ origin }}
         </p>
       </div>
       <UButton
@@ -19,36 +19,35 @@
         Open Messages
       </UButton>
     </div>
-    <p v-else class="text-sm text-muted">
-      Copy-ready endpoints using <code class="font-mono text-default bg-elevated px-1.5 py-0.5 rounded">{{ origin }}</code>
+    <p v-else class="text-xs font-mono text-muted">
+      Base origin: <span class="text-highlighted">{{ origin }}</span>
     </p>
 
     <UTabs
       v-model="activeTab"
       :items="integrationTabs"
-      variant="pill"
+      variant="link"
+      color="neutral"
       size="sm"
       class="w-full"
-      :ui="{ list: 'overflow-x-auto flex-nowrap justify-start sm:justify-between max-w-full', trigger: 'shrink-0' }"
+      :ui="{ list: 'overflow-x-auto flex-nowrap justify-start border-b border-default max-w-full', trigger: 'shrink-0 font-mono text-xs' }"
     >
       <template #content="{ item }">
-        <div class="mt-4 space-y-3">
+        <div class="mt-4 space-y-2.5">
           <div
             v-for="endpoint in getEndpointsFor(item.value)"
             :key="endpoint.id"
-            class="rounded-md border border-default bg-default p-3.5"
+            class="border border-default bg-muted/30 p-3.5"
           >
             <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
               <div class="flex items-center gap-2 min-w-0">
-                <span class="text-sm font-medium text-highlighted">{{ endpoint.label }}</span>
-                <UBadge
+                <span class="text-xs font-semibold uppercase tracking-[0.06em] font-mono text-highlighted">{{ endpoint.label }}</span>
+                <span
                   v-if="endpoint.recommended"
-                  color="primary"
-                  variant="soft"
-                  size="xs"
+                  class="font-mono text-[10px] uppercase tracking-wider px-1.5 py-0.5 border border-default bg-elevated text-highlighted"
                 >
                   Recommended
-                </UBadge>
+                </span>
               </div>
               <UButton
                 color="neutral"
@@ -60,7 +59,7 @@
                 {{ copiedId === endpoint.id ? 'Copied' : 'Copy' }}
               </UButton>
             </div>
-            <code class="block font-mono text-xs sm:text-sm text-default bg-elevated/70 rounded px-2.5 py-2 break-all">
+            <code class="block font-mono text-xs sm:text-sm text-default border border-default bg-default px-2.5 py-2 break-all">
               {{ endpoint.url }}
             </code>
             <p class="text-xs text-muted mt-2">
@@ -82,7 +81,7 @@
       </UFormField>
 
       <UButton
-        color="primary"
+        color="neutral"
         variant="solid"
         size="sm"
         icon="i-heroicons-paper-airplane"
@@ -93,7 +92,7 @@
         Send Test Notification
       </UButton>
 
-      <p v-if="lastTestResult" class="text-xs sm:ml-auto" :class="lastTestResult.ok ? 'text-success' : 'text-error'">
+      <p v-if="lastTestResult" class="font-mono text-xs sm:ml-auto" :class="lastTestResult.ok ? 'text-success' : 'text-error'">
         {{ lastTestResult.text }}
       </p>
     </div>

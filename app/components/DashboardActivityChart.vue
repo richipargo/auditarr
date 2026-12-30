@@ -1,136 +1,137 @@
 <template>
-  <UCard :ui="{ body: 'p-4 sm:p-5' }">
-    <div class="flex flex-wrap items-start justify-between gap-3">
-      <div class="min-w-0">
-        <h2 class="text-sm font-semibold text-highlighted">
+  <section class="border border-default bg-default">
+    <div class="px-4 py-3 border-b border-default flex flex-wrap items-center justify-between gap-2">
+      <div class="flex flex-wrap items-center gap-x-3 gap-y-1 min-w-0">
+        <h2 class="text-xs font-mono font-semibold uppercase tracking-[0.08em] text-highlighted">
           Event Activity
         </h2>
-        <p class="text-xs text-muted mt-0.5">
+        <span class="font-mono text-[11px] text-dimmed">
           {{ subtitle }}
-        </p>
+        </span>
       </div>
 
-      <div class="flex items-center gap-3 text-xs text-muted">
+      <div class="flex items-center gap-3 font-mono text-[11px] text-muted">
         <span class="inline-flex items-center gap-1.5">
-          <span class="w-2 h-2 rounded-full bg-primary" />
+          <span class="w-2 h-2 bg-inverted/75" />
           Normal
         </span>
         <span class="inline-flex items-center gap-1.5">
-          <span class="w-2 h-2 rounded-full bg-warning" />
+          <span class="w-2 h-2 bg-warning" />
           High
         </span>
         <span class="inline-flex items-center gap-1.5">
-          <span class="w-2 h-2 rounded-full bg-error" />
+          <span class="w-2 h-2 bg-error" />
           Urgent
         </span>
       </div>
     </div>
 
-    <!-- Reserved readout strip to prevent layout shift on hover/focus -->
-    <p class="min-h-5 text-xs text-muted mt-3 truncate" aria-live="polite">
-      <template v-if="activeBucket">
-        <span class="font-medium text-highlighted">{{ formatBucketLongLabel(activeBucket.bucket) }}</span>
-        <span> &middot; {{ activeBucket.total.toLocaleString() }} total</span>
-        <span v-if="highOnlyCount(activeBucket) > 0" class="text-warning"> &middot; {{ highOnlyCount(activeBucket) }} high</span>
-        <span v-if="activeBucket.urgent > 0" class="text-error"> &middot; {{ activeBucket.urgent }} urgent</span>
-        <span class="text-dimmed"> &middot; Click to view</span>
-      </template>
-      <template v-else-if="peakBucket && peakBucket.total > 0">
-        Peak: <span class="font-medium text-highlighted">{{ formatBucketLongLabel(peakBucket.bucket) }}</span>
-        ({{ peakBucket.total.toLocaleString() }} {{ peakBucket.total === 1 ? 'event' : 'events' }})
-        <span class="text-dimmed"> &middot; Click a bar to filter messages</span>
-      </template>
-      <template v-else>
-        No events recorded in this timeline window.
-      </template>
-    </p>
+    <div class="p-4">
+      <!-- Reserved readout strip to prevent layout shift on hover/focus -->
+      <p class="min-h-5 font-mono text-xs text-muted truncate" aria-live="polite">
+        <template v-if="activeBucket">
+          <span class="font-medium text-highlighted">{{ formatBucketLongLabel(activeBucket.bucket) }}</span>
+          <span> &middot; {{ activeBucket.total.toLocaleString() }} total</span>
+          <span v-if="highOnlyCount(activeBucket) > 0" class="text-warning"> &middot; {{ highOnlyCount(activeBucket) }} high</span>
+          <span v-if="activeBucket.urgent > 0" class="text-error"> &middot; {{ activeBucket.urgent }} urgent</span>
+          <span class="text-dimmed"> &middot; click to filter</span>
+        </template>
+        <template v-else-if="peakBucket && peakBucket.total > 0">
+          Peak <span class="font-medium text-highlighted">{{ formatBucketLongLabel(peakBucket.bucket) }}</span>
+          <span class="text-dimmed"> ({{ peakBucket.total.toLocaleString() }} {{ peakBucket.total === 1 ? 'event' : 'events' }})</span>
+        </template>
+        <template v-else>
+          No events recorded in this window.
+        </template>
+      </p>
 
-    <!-- Chart area -->
-    <div class="mt-2 flex items-stretch gap-2">
-      <!-- Y-axis ticks -->
-      <div class="flex flex-col justify-between items-end h-40 sm:h-48 py-0.5 text-[10px] sm:text-xs font-mono text-dimmed shrink-0 w-7 sm:w-8 select-none" aria-hidden="true">
-        <span>{{ maxTotal }}</span>
-        <span>{{ midTickLabel }}</span>
-        <span>0</span>
-      </div>
-
-      <!-- Bars + X-axis -->
-      <div class="flex-1 min-w-0">
-        <div class="relative h-40 sm:h-48">
-          <!-- Subtle horizontal gridlines -->
-          <div class="absolute inset-0 flex flex-col justify-between pointer-events-none" aria-hidden="true">
-            <div class="border-t border-default/60" />
-            <div class="border-t border-dashed border-default/50" />
-            <div class="border-t border-default" />
-          </div>
-
-          <div
-            class="relative z-10 h-full flex items-end"
-            :class="gapClass"
-            role="group"
-            aria-label="Event activity timeline"
-          >
-            <button
-              v-for="item in buckets"
-              :key="item.bucket"
-              type="button"
-              class="group flex-1 min-w-0 h-full flex flex-col justify-end items-center focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 rounded-t-sm cursor-pointer"
-              :aria-label="getBarAriaLabel(item)"
-              @mouseenter="activeBucketKey = item.bucket"
-              @focus="activeBucketKey = item.bucket"
-              @mouseleave="activeBucketKey = null"
-              @blur="activeBucketKey = null"
-              @click="emit('select-bucket', item)"
-            >
-              <div
-                v-if="item.total > 0"
-                class="w-full flex flex-col-reverse overflow-hidden rounded-t-sm transition-opacity min-h-[3px]"
-                :class="[barWidthClass, activeBucketKey && activeBucketKey !== item.bucket ? 'opacity-65' : 'opacity-100']"
-                :style="{ height: getBarHeight(item.total) }"
-              >
-                <div
-                  v-if="normalCount(item) > 0"
-                  class="w-full bg-primary/85 group-hover:bg-primary transition-colors"
-                  :style="{ height: getSegmentPercent(normalCount(item), item.total) }"
-                />
-                <div
-                  v-if="highOnlyCount(item) > 0"
-                  class="w-full bg-warning/90 group-hover:bg-warning transition-colors"
-                  :style="{ height: getSegmentPercent(highOnlyCount(item), item.total) }"
-                />
-                <div
-                  v-if="item.urgent > 0"
-                  class="w-full bg-error/90 group-hover:bg-error transition-colors"
-                  :style="{ height: getSegmentPercent(item.urgent, item.total) }"
-                />
-              </div>
-              <div
-                v-else
-                class="w-full h-[2px] bg-elevated group-hover:bg-accented transition-colors rounded-full"
-                :class="barWidthClass"
-              />
-            </button>
-          </div>
+      <!-- Chart area -->
+      <div class="mt-3 flex items-stretch gap-2">
+        <!-- Y-axis ticks -->
+        <div class="flex flex-col justify-between items-end h-40 sm:h-48 py-0.5 text-[10px] sm:text-[11px] font-mono text-dimmed shrink-0 w-7 sm:w-8 select-none tabular-nums" aria-hidden="true">
+          <span>{{ maxTotal }}</span>
+          <span>{{ midTickLabel }}</span>
+          <span>0</span>
         </div>
 
-        <!-- X-axis labels -->
-        <div class="mt-2 flex" :class="gapClass" aria-hidden="true">
-          <div
-            v-for="(item, index) in buckets"
-            :key="`tick-${item.bucket}`"
-            class="flex-1 min-w-0 text-center overflow-visible"
-          >
-            <span
-              v-if="shouldShowTick(index)"
-              class="inline-block text-[10px] sm:text-xs text-dimmed whitespace-nowrap"
+        <!-- Bars + X-axis -->
+        <div class="flex-1 min-w-0">
+          <div class="relative h-40 sm:h-48">
+            <!-- Hairline horizontal gridlines -->
+            <div class="absolute inset-0 flex flex-col justify-between pointer-events-none" aria-hidden="true">
+              <div class="border-t border-default/70" />
+              <div class="border-t border-dashed border-default/60" />
+              <div class="border-t border-default" />
+            </div>
+
+            <div
+              class="relative z-10 h-full flex items-end"
+              :class="gapClass"
+              role="group"
+              aria-label="Event activity timeline"
             >
-              {{ formatBucketShortLabel(item.bucket) }}
-            </span>
+              <button
+                v-for="item in buckets"
+                :key="item.bucket"
+                type="button"
+                class="group flex-1 min-w-0 h-full flex flex-col justify-end items-center focus:outline-none focus-visible:ring-1 focus-visible:ring-highlighted cursor-pointer"
+                :aria-label="getBarAriaLabel(item)"
+                @mouseenter="activeBucketKey = item.bucket"
+                @focus="activeBucketKey = item.bucket"
+                @mouseleave="activeBucketKey = null"
+                @blur="activeBucketKey = null"
+                @click="emit('select-bucket', item)"
+              >
+                <div
+                  v-if="item.total > 0"
+                  class="w-full flex flex-col-reverse overflow-hidden transition-opacity min-h-[2px]"
+                  :class="[barWidthClass, activeBucketKey && activeBucketKey !== item.bucket ? 'opacity-50' : 'opacity-100']"
+                  :style="{ height: getBarHeight(item.total) }"
+                >
+                  <div
+                    v-if="normalCount(item) > 0"
+                    class="w-full bg-inverted/70 group-hover:bg-inverted transition-colors"
+                    :style="{ height: getSegmentPercent(normalCount(item), item.total) }"
+                  />
+                  <div
+                    v-if="highOnlyCount(item) > 0"
+                    class="w-full bg-warning/90 group-hover:bg-warning transition-colors"
+                    :style="{ height: getSegmentPercent(highOnlyCount(item), item.total) }"
+                  />
+                  <div
+                    v-if="item.urgent > 0"
+                    class="w-full bg-error/90 group-hover:bg-error transition-colors"
+                    :style="{ height: getSegmentPercent(item.urgent, item.total) }"
+                  />
+                </div>
+                <div
+                  v-else
+                  class="w-full h-px bg-(--ui-border-accented) group-hover:bg-inverted/60 transition-colors"
+                  :class="barWidthClass"
+                />
+              </button>
+            </div>
+          </div>
+
+          <!-- X-axis labels -->
+          <div class="mt-2 flex" :class="gapClass" aria-hidden="true">
+            <div
+              v-for="(item, index) in buckets"
+              :key="`tick-${item.bucket}`"
+              class="flex-1 min-w-0 text-center overflow-visible"
+            >
+              <span
+                v-if="shouldShowTick(index)"
+                class="inline-block font-mono text-[10px] sm:text-[11px] text-dimmed whitespace-nowrap tabular-nums"
+              >
+                {{ formatBucketShortLabel(item.bucket) }}
+              </span>
+            </div>
           </div>
         </div>
       </div>
     </div>
-  </UCard>
+  </section>
 </template>
 
 <script setup lang="ts">
@@ -149,9 +150,9 @@ const emit = defineEmits<{
 const activeBucketKey = ref<string | null>(null);
 
 const subtitle = computed(() => {
-  if (props.granularity === 'hour') return 'Hourly volume · last 24 hours';
-  if (props.range === '7d') return 'Daily volume · last 7 days';
-  return 'Daily volume · last 30 days';
+  if (props.granularity === 'hour') return '24h · hourly';
+  if (props.range === '7d') return '7d · daily';
+  return '30d · daily';
 });
 
 const maxTotal = computed(() => {

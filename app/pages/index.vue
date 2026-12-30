@@ -1,16 +1,19 @@
 <template>
-  <UContainer class="py-5 sm:py-8 space-y-5">
-    <!-- Header -->
-    <div class="flex flex-wrap items-center justify-between gap-3">
+  <UContainer class="py-5 sm:py-6 space-y-5">
+    <!-- Top Control Strip -->
+    <div class="border-b border-default pb-4 flex flex-wrap items-end justify-between gap-3">
       <div class="min-w-0">
-        <h1 class="text-xl font-semibold text-highlighted tracking-tight">
+        <p class="swiss-label">
+          Telemetry / Overview
+        </p>
+        <h1 class="text-xl font-semibold text-highlighted tracking-tight mt-1">
           Dashboard
         </h1>
-        <p class="text-sm text-muted mt-0.5">
+        <p class="font-mono text-xs text-muted mt-1 tabular-nums">
           <template v-if="stats && stats.summary.totalAllTime > 0">
             {{ stats.summary.totalInRange.toLocaleString() }}
             {{ stats.summary.totalInRange === 1 ? 'event' : 'events' }}
-            across {{ stats.summary.activeTopics }}
+            &middot; {{ stats.summary.activeTopics }}
             {{ stats.summary.activeTopics === 1 ? 'topic' : 'topics' }}
             &middot; {{ rangeShortSubtitle }}
           </template>
@@ -21,36 +24,37 @@
       </div>
 
       <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-        <!-- Time range switcher -->
+        <!-- Sharp bordered time range switcher -->
         <div
-          class="inline-flex items-center rounded-md border border-default bg-elevated/40 p-0.5"
+          class="inline-flex items-center border border-default bg-muted/40 divide-x divide-default"
           role="group"
           aria-label="Time range"
         >
-          <UButton
+          <button
             v-for="opt in rangeOptions"
             :key="opt.value"
-            :color="range === opt.value ? 'primary' : 'neutral'"
-            :variant="range === opt.value ? 'soft' : 'ghost'"
-            size="xs"
+            type="button"
+            class="px-2.5 py-1.5 font-mono text-xs transition-colors cursor-pointer"
+            :class="range === opt.value
+              ? 'bg-inverted text-inverted font-medium'
+              : 'text-muted hover:text-highlighted hover:bg-elevated/60'"
             @click="selectRange(opt.value)"
           >
             {{ opt.label }}
-          </UButton>
+          </button>
         </div>
 
         <UButton
-          :color="liveButtonColor"
-          :variant="liveEnabled ? 'soft' : 'outline'"
+          color="neutral"
+          variant="outline"
           size="sm"
-          :icon="liveButtonIcon"
           :title="liveButtonTitle"
           @click="toggleLive"
         >
-          <span class="inline-flex items-center gap-1.5">
+          <span class="inline-flex items-center gap-1.5 font-mono text-xs">
             <span
-              v-if="sseState === 'connected'"
-              class="w-1.5 h-1.5 rounded-full bg-success animate-pulse"
+              class="w-1.5 h-1.5 shrink-0"
+              :class="liveSquareClass"
             />
             {{ liveButtonLabel }}
           </span>
@@ -66,7 +70,7 @@
           title="Refresh (shortcut: r)"
           @click="manualRefresh"
         >
-          <span class="hidden sm:inline">Refresh</span>
+          <span class="hidden sm:inline font-mono text-xs">Refresh</span>
         </UButton>
 
         <UButton
@@ -76,17 +80,17 @@
           icon="i-lucide-plug"
           @click="isSetupOpen = true"
         >
-          Setup
+          <span class="font-mono text-xs">Setup</span>
         </UButton>
 
         <UButton
           to="/messages"
-          color="primary"
+          color="neutral"
           variant="solid"
           size="sm"
           icon="i-heroicons-inbox"
         >
-          Messages
+          <span class="font-mono text-xs">Messages</span>
         </UButton>
       </div>
     </div>
@@ -95,7 +99,7 @@
     <UAlert
       v-if="error"
       color="error"
-      variant="soft"
+      variant="outline"
       icon="i-heroicons-exclamation-circle"
       title="Failed to load dashboard"
       :description="error.message"
@@ -104,7 +108,7 @@
         <div class="flex items-center gap-2">
           <UButton
             v-if="isAuthError"
-            color="primary"
+            color="neutral"
             variant="solid"
             size="xs"
             icon="i-heroicons-key"
@@ -124,50 +128,52 @@
       </template>
     </UAlert>
 
-    <!-- Initial loading skeleton -->
+    <!-- Initial loading skeleton matching hairline ledger layout -->
     <template v-if="!stats && !error">
-      <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-px bg-(--ui-border) border border-default">
         <div
           v-for="i in 4"
           :key="`kpi-skeleton-${i}`"
-          class="rounded-lg border border-default bg-default p-4 space-y-2.5"
+          class="bg-default p-4 space-y-2.5"
         >
-          <USkeleton class="h-3.5 w-20" />
-          <USkeleton class="h-7 w-16" />
+          <USkeleton class="h-3 w-20" />
+          <USkeleton class="h-8 w-16" />
           <USkeleton class="h-3 w-28" />
         </div>
       </div>
 
-      <UCard :ui="{ body: 'p-4 sm:p-5 space-y-4' }">
-        <div class="flex items-center justify-between">
-          <USkeleton class="h-4 w-32" />
+      <div class="border border-default bg-default">
+        <div class="px-4 py-3 border-b border-default flex items-center justify-between">
+          <USkeleton class="h-3.5 w-32" />
           <USkeleton class="h-3 w-40" />
         </div>
-        <USkeleton class="h-40 sm:h-48 w-full" />
-      </UCard>
+        <div class="p-4">
+          <USkeleton class="h-40 sm:h-48 w-full" />
+        </div>
+      </div>
 
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <UCard class="lg:col-span-7" :ui="{ body: 'p-4 sm:p-5 space-y-3' }">
-          <USkeleton class="h-4 w-36" />
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-px bg-(--ui-border) border border-default">
+        <div class="lg:col-span-7 bg-default p-4 space-y-3">
+          <USkeleton class="h-3.5 w-36" />
           <USkeleton v-for="i in 5" :key="`topic-sk-${i}`" class="h-8 w-full" />
-        </UCard>
-        <UCard class="lg:col-span-5" :ui="{ body: 'p-4 sm:p-5 space-y-3' }">
-          <USkeleton class="h-4 w-36" />
+        </div>
+        <div class="lg:col-span-5 bg-default p-4 space-y-3">
+          <USkeleton class="h-3.5 w-36" />
           <USkeleton v-for="i in 5" :key="`prio-sk-${i}`" class="h-6 w-full" />
-        </UCard>
+        </div>
       </div>
     </template>
 
     <!-- Brand-new empty DB onboarding -->
     <div v-else-if="stats && stats.summary.totalAllTime === 0" class="space-y-5">
-      <div class="rounded-lg border border-dashed border-default bg-elevated/20 p-6 sm:p-8 text-center">
-        <UIcon name="i-lucide-activity" class="w-10 h-10 text-primary mx-auto mb-3" />
-        <h2 class="text-lg font-semibold text-highlighted">
+      <div class="border border-default bg-muted/30 p-6 sm:p-8 text-center">
+        <UIcon name="i-lucide-activity" class="w-8 h-8 text-muted mx-auto mb-3" />
+        <h2 class="text-base font-semibold text-highlighted">
           No events recorded yet
         </h2>
         <p class="text-sm text-muted mt-1.5 max-w-lg mx-auto">
           Point Sonarr, Radarr, Prowlarr, Zerobyte, Portabase, Shelfmark, or any ntfy client at AuditArr.
-          As soon as notifications arrive, your event breakdown will appear here.
+          Incoming events appear here in real time.
         </p>
         <div class="flex flex-wrap items-center justify-center gap-2 mt-4">
           <UButton
@@ -190,8 +196,8 @@
       <!-- Empty window notice when older events exist -->
       <UAlert
         v-if="stats.summary.totalInRange === 0"
-        color="info"
-        variant="soft"
+        color="neutral"
+        variant="outline"
         icon="i-heroicons-clock"
         :title="`No events in the ${rangeWindowLabel}`"
         :description="`${stats.summary.totalAllTime.toLocaleString()} total events are recorded outside this window.`"
@@ -201,7 +207,7 @@
             <UButton
               v-for="opt in fallbackRangeOptions"
               :key="`fallback-${opt.value}`"
-              color="info"
+              color="neutral"
               variant="outline"
               size="xs"
               @click="selectRange(opt.value)"
@@ -212,29 +218,20 @@
         </template>
       </UAlert>
 
-      <!-- Row 1: KPI summary cards -->
-      <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
+      <!-- Row 1: Unified hairline metrics strip -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-px bg-(--ui-border) border border-default">
         <NuxtLink
           :to="buildMessagesLink()"
-          class="rounded-lg border border-default bg-default p-3.5 sm:p-4 hover:bg-elevated/50 transition-colors flex flex-col gap-1.5 min-w-0"
+          class="bg-default p-3.5 sm:p-4 hover:bg-muted transition-colors flex flex-col gap-1 min-w-0"
         >
-          <div class="flex items-center justify-between gap-2">
-            <span class="text-xs font-medium text-muted">Events</span>
-            <UIcon name="i-heroicons-inbox" class="w-4 h-4 text-primary shrink-0" />
-          </div>
-          <p class="text-2xl font-semibold text-highlighted leading-tight tabular-nums">
+          <span class="swiss-label">Events</span>
+          <p class="text-2xl sm:text-3xl font-semibold font-mono tracking-tight text-highlighted leading-tight tabular-nums">
             {{ stats.summary.totalInRange.toLocaleString() }}
           </p>
-          <p class="text-xs text-muted flex items-center gap-1 min-w-0 truncate">
+          <p class="font-mono text-[11px] text-muted flex items-center gap-1 min-w-0 truncate">
             <template v-if="trendInfo">
-              <UIcon
-                v-if="trendInfo.icon"
-                :name="trendInfo.icon"
-                class="w-3.5 h-3.5 shrink-0"
-                :class="trendInfo.colorClass"
-              />
-              <span :class="trendInfo.colorClass" class="font-medium">{{ trendInfo.value }}</span>
-              <span class="truncate">{{ trendInfo.suffix }}</span>
+              <span :class="trendInfo.colorClass" class="font-medium tabular-nums">{{ trendInfo.value }}</span>
+              <span class="text-dimmed truncate">{{ trendInfo.suffix }}</span>
             </template>
             <template v-else>
               {{ stats.summary.last24hCount.toLocaleString() }} in last 24h
@@ -244,48 +241,41 @@
 
         <NuxtLink
           :to="buildMessagesLink()"
-          class="rounded-lg border border-default bg-default p-3.5 sm:p-4 hover:bg-elevated/50 transition-colors flex flex-col gap-1.5 min-w-0"
+          class="bg-default p-3.5 sm:p-4 hover:bg-muted transition-colors flex flex-col gap-1 min-w-0"
         >
-          <div class="flex items-center justify-between gap-2">
-            <span class="text-xs font-medium text-muted">Active Topics</span>
-            <UIcon name="i-heroicons-rectangle-stack" class="w-4 h-4 text-info shrink-0" />
-          </div>
-          <p class="text-2xl font-semibold text-highlighted leading-tight tabular-nums">
+          <span class="swiss-label">Active Topics</span>
+          <p class="text-2xl sm:text-3xl font-semibold font-mono tracking-tight text-highlighted leading-tight tabular-nums">
             {{ stats.summary.activeTopics.toLocaleString() }}
           </p>
-          <p class="text-xs text-muted truncate">
+          <p class="font-mono text-[11px] text-dimmed truncate">
             <template v-if="topTopic">
               Top: <span class="text-default font-medium">{{ topTopic.topic }}</span> ({{ topTopic.count.toLocaleString() }})
             </template>
             <template v-else>
-              No active topics
+              None active
             </template>
           </p>
         </NuxtLink>
 
         <NuxtLink
           :to="buildMessagesLink({ minPriority: '4' })"
-          class="rounded-lg border border-default bg-default p-3.5 sm:p-4 hover:bg-elevated/50 transition-colors flex flex-col gap-1.5 min-w-0"
+          class="bg-default p-3.5 sm:p-4 hover:bg-muted transition-colors flex flex-col gap-1 min-w-0"
         >
-          <div class="flex items-center justify-between gap-2">
-            <span class="text-xs font-medium text-muted">High &amp; Urgent</span>
-            <UIcon
-              name="i-heroicons-exclamation-triangle"
-              class="w-4 h-4 shrink-0"
-              :class="stats.summary.urgentCount > 0 ? 'text-error' : 'text-warning'"
-            />
-          </div>
-          <p class="text-2xl font-semibold text-highlighted leading-tight tabular-nums">
+          <span class="swiss-label">High &amp; Urgent</span>
+          <p
+            class="text-2xl sm:text-3xl font-semibold font-mono tracking-tight leading-tight tabular-nums"
+            :class="stats.summary.urgentCount > 0 ? 'text-error' : (stats.summary.highPriorityCount > 0 ? 'text-warning' : 'text-highlighted')"
+          >
             {{ stats.summary.highPriorityCount.toLocaleString() }}
           </p>
-          <p class="text-xs truncate">
+          <p class="font-mono text-[11px] truncate">
             <span
               v-if="stats.summary.urgentCount > 0"
               class="text-error font-medium"
             >
               {{ stats.summary.urgentCount.toLocaleString() }} urgent
             </span>
-            <span v-else class="text-muted">
+            <span v-else class="text-dimmed tabular-nums">
               {{ highPriorityShare }}% of events
             </span>
           </p>
@@ -293,16 +283,13 @@
 
         <NuxtLink
           :to="{ path: '/messages', query: { startDate: formatUtcDateDaysAgo(1) } }"
-          class="rounded-lg border border-default bg-default p-3.5 sm:p-4 hover:bg-elevated/50 transition-colors flex flex-col gap-1.5 min-w-0"
+          class="bg-default p-3.5 sm:p-4 hover:bg-muted transition-colors flex flex-col gap-1 min-w-0"
         >
-          <div class="flex items-center justify-between gap-2">
-            <span class="text-xs font-medium text-muted">Last 24 Hours</span>
-            <UIcon name="i-heroicons-clock" class="w-4 h-4 text-success shrink-0" />
-          </div>
-          <p class="text-2xl font-semibold text-highlighted leading-tight tabular-nums">
+          <span class="swiss-label">Last 24 Hours</span>
+          <p class="text-2xl sm:text-3xl font-semibold font-mono tracking-tight text-highlighted leading-tight tabular-nums">
             {{ stats.summary.last24hCount.toLocaleString() }}
           </p>
-          <p class="text-xs text-muted truncate">
+          <p class="font-mono text-[11px] text-dimmed truncate tabular-nums">
             {{ stats.summary.totalAllTime.toLocaleString() }} all-time
           </p>
         </NuxtLink>
@@ -316,187 +303,199 @@
         @select-bucket="handleSelectBucket"
       />
 
-      <!-- Row 3: Topic, Priority & Tag breakdowns -->
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <!-- Events by Topic -->
-        <UCard class="lg:col-span-7" :ui="{ body: 'p-4 sm:p-5' }">
-          <div class="flex items-center justify-between gap-2 mb-4">
-            <div class="min-w-0">
-              <h2 class="text-sm font-semibold text-highlighted">
-                Events by Topic
-              </h2>
-              <p class="text-xs text-muted mt-0.5">
-                Volume and alert distribution per source
-              </p>
+      <!-- Row 3: Unified hairline breakdown grid -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-px bg-(--ui-border) border border-default">
+        <!-- Left 7 cols: Events by Topic ledger -->
+        <section class="lg:col-span-7 bg-default flex flex-col min-w-0">
+          <div class="px-4 py-3 border-b border-default flex items-center justify-between gap-2">
+            <h2 class="text-xs font-mono font-semibold uppercase tracking-[0.08em] text-highlighted">
+              Events by Topic
+            </h2>
+            <div class="flex items-center gap-3">
+              <UButton
+                v-if="stats.byTopic.length > 10"
+                color="neutral"
+                variant="ghost"
+                size="xs"
+                @click="showAllTopics = !showAllTopics"
+              >
+                <span class="font-mono text-[11px]">
+                  {{ showAllTopics ? 'Top 10' : `All (${stats.byTopic.length})` }}
+                </span>
+              </UButton>
+              <span class="font-mono text-[11px] text-dimmed tabular-nums">
+                {{ stats.byTopic.length }}
+              </span>
             </div>
-            <UButton
-              v-if="stats.byTopic.length > 10"
-              color="neutral"
-              variant="ghost"
-              size="xs"
-              @click="showAllTopics = !showAllTopics"
-            >
-              {{ showAllTopics ? 'Show top 10' : `Show all (${stats.byTopic.length})` }}
-            </UButton>
           </div>
 
-          <div v-if="stats.byTopic.length === 0" class="py-8 text-center text-sm text-muted">
+          <div
+            v-if="stats.byTopic.length > 0"
+            class="px-4 py-2 border-b border-default bg-muted/60 flex items-center justify-between gap-3 text-[11px] font-mono uppercase tracking-[0.06em] text-dimmed"
+            aria-hidden="true"
+          >
+            <span>Source</span>
+            <div class="flex items-center gap-4 shrink-0">
+              <span class="hidden sm:inline w-16 text-right">Last</span>
+              <span class="w-10 text-right">Count</span>
+              <span class="w-9 text-right">Share</span>
+            </div>
+          </div>
+
+          <div v-if="stats.byTopic.length === 0" class="py-10 px-4 text-center font-mono text-xs text-muted">
             No topic activity in this range.
           </div>
 
-          <div v-else class="space-y-3">
+          <div v-else class="divide-y divide-default">
             <NuxtLink
               v-for="item in visibleTopics"
               :key="item.topic"
               :to="buildMessagesLink({ topic: item.topic })"
-              class="block group rounded-md px-2 py-1.5 -mx-2 hover:bg-elevated/50 transition-colors"
+              class="block px-4 py-2.5 hover:bg-muted transition-colors group"
             >
-              <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-                <div class="flex items-center gap-2 min-w-0">
-                  <UIcon :name="getTopicIcon(item.topic)" class="w-4 h-4 text-dimmed shrink-0" />
-                  <UBadge :color="getTopicColor(item.topic)" variant="soft" size="sm">
+              <div class="flex items-center justify-between gap-3">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <UIcon :name="getTopicIcon(item.topic)" class="w-4 h-4 text-muted group-hover:text-highlighted shrink-0 transition-colors" />
+                  <span class="font-mono text-sm font-medium text-highlighted truncate">
                     {{ item.topic }}
-                  </UBadge>
-                  <UBadge
+                  </span>
+                  <span
                     v-if="item.highPriorityCount > 0"
-                    :color="item.urgentCount > 0 ? 'error' : 'warning'"
-                    variant="subtle"
-                    size="xs"
+                    class="font-mono text-[11px] tabular-nums shrink-0"
+                    :class="item.urgentCount > 0 ? 'text-error' : 'text-warning'"
                   >
                     {{ item.highPriorityCount }} alert{{ item.highPriorityCount === 1 ? '' : 's' }}
-                  </UBadge>
+                  </span>
                 </div>
 
-                <div class="flex items-center gap-2 text-xs ml-auto shrink-0">
-                  <span class="text-dimmed hidden sm:inline" :title="new Date(item.lastMessageAt).toLocaleString()">
+                <div class="flex items-center gap-4 font-mono text-xs shrink-0 tabular-nums">
+                  <span class="hidden sm:inline w-16 text-right text-dimmed" :title="new Date(item.lastMessageAt).toLocaleString()">
                     {{ formatRelativeTime(item.lastMessageAt, nowMs) }}
                   </span>
-                  <span class="font-semibold text-highlighted tabular-nums">
+                  <span class="w-10 text-right font-semibold text-highlighted">
                     {{ item.count.toLocaleString() }}
                   </span>
-                  <span class="text-dimmed font-mono w-9 text-right tabular-nums">
+                  <span class="w-9 text-right text-dimmed">
                     {{ getSharePercent(item.count, stats.summary.totalInRange) }}%
                   </span>
                 </div>
               </div>
 
-              <div class="mt-2 h-1.5 w-full rounded-full bg-elevated overflow-hidden">
+              <div class="mt-2 h-1 w-full bg-elevated overflow-hidden">
                 <div
-                  class="h-full rounded-full transition-all"
-                  :class="TOPIC_BAR_CLASS[getTopicColor(item.topic)]"
+                  class="h-full transition-all"
+                  :class="item.urgentCount > 0 ? 'bg-inverted/85' : 'bg-inverted/65 group-hover:bg-inverted'"
                   :style="{ width: getBarWidth(item.count, maxTopicCount) }"
                 />
               </div>
             </NuxtLink>
           </div>
-        </UCard>
+        </section>
 
-        <!-- Priority & Tags -->
-        <div class="lg:col-span-5 space-y-5">
+        <!-- Right 5 cols: Priority & Tags -->
+        <div class="lg:col-span-5 bg-(--ui-border) flex flex-col gap-px min-w-0">
           <!-- Events by Priority -->
-          <UCard :ui="{ body: 'p-4 sm:p-5' }">
-            <div class="mb-3">
-              <h2 class="text-sm font-semibold text-highlighted">
+          <section class="bg-default">
+            <div class="px-4 py-3 border-b border-default">
+              <h2 class="text-xs font-mono font-semibold uppercase tracking-[0.08em] text-highlighted">
                 Events by Priority
               </h2>
-              <p class="text-xs text-muted mt-0.5">
-                Click any level to filter messages
-              </p>
             </div>
 
-            <!-- Segmented distribution bar -->
-            <div
-              class="h-2.5 w-full rounded-full bg-elevated overflow-hidden flex gap-px mb-4"
-              role="img"
-              aria-label="Priority distribution bar"
-            >
+            <div class="p-4 space-y-3">
+              <!-- Sharp segmented distribution bar -->
               <div
-                v-for="tier in stats.byPriority"
-                v-show="tier.count > 0"
-                :key="`seg-${tier.priority}`"
-                class="h-full transition-all"
-                :class="getPriorityBarClass(tier.priority)"
-                :style="{ width: getSegmentWidth(tier.count, stats.summary.totalInRange) }"
-                :title="`${getPriorityLabel(tier.priority)}: ${tier.count}`"
-              />
-            </div>
-
-            <div class="space-y-2.5">
-              <NuxtLink
-                v-for="tier in stats.byPriority"
-                :key="tier.priority"
-                :to="buildMessagesLink({ priority: String(tier.priority) })"
-                class="flex items-center gap-2.5 rounded-md px-2 py-1 -mx-2 hover:bg-elevated/50 transition-colors"
+                class="h-1.5 w-full bg-elevated overflow-hidden flex gap-px"
+                role="img"
+                aria-label="Priority distribution bar"
               >
-                <span
-                  class="w-2.5 h-2.5 rounded-full shrink-0"
+                <div
+                  v-for="tier in stats.byPriority"
+                  v-show="tier.count > 0"
+                  :key="`seg-${tier.priority}`"
+                  class="h-full transition-all"
                   :class="getPriorityBarClass(tier.priority)"
+                  :style="{ width: getSegmentWidth(tier.count, stats.summary.totalInRange) }"
+                  :title="`${getPriorityLabel(tier.priority)}: ${tier.count}`"
                 />
-                <span class="text-sm text-default w-24 shrink-0">
-                  {{ getPriorityLabel(tier.priority) }}
-                  <span class="text-xs text-dimmed">({{ tier.priority }})</span>
-                </span>
-                <div class="flex-1 h-1.5 rounded-full bg-elevated overflow-hidden min-w-8">
-                  <div
-                    class="h-full rounded-full transition-all"
+              </div>
+
+              <div class="space-y-1.5">
+                <NuxtLink
+                  v-for="tier in stats.byPriority"
+                  :key="tier.priority"
+                  :to="buildMessagesLink({ priority: String(tier.priority) })"
+                  class="flex items-center gap-2.5 px-2 py-1 -mx-2 hover:bg-muted transition-colors"
+                >
+                  <span
+                    class="w-2 h-2 shrink-0"
                     :class="getPriorityBarClass(tier.priority)"
-                    :style="{ width: getBarWidth(tier.count, maxPriorityCount) }"
                   />
-                </div>
-                <span class="text-xs font-semibold text-highlighted w-8 text-right tabular-nums shrink-0">
-                  {{ tier.count.toLocaleString() }}
-                </span>
-                <span class="text-xs font-mono text-dimmed w-9 text-right tabular-nums shrink-0">
-                  {{ getSharePercent(tier.count, stats.summary.totalInRange) }}%
-                </span>
-              </NuxtLink>
+                  <span class="font-mono text-[11px] text-dimmed w-5 shrink-0">
+                    P{{ tier.priority }}
+                  </span>
+                  <span class="text-xs text-default w-16 shrink-0">
+                    {{ getPriorityLabel(tier.priority) }}
+                  </span>
+                  <div class="flex-1 h-1 bg-elevated overflow-hidden min-w-8">
+                    <div
+                      class="h-full transition-all"
+                      :class="getPriorityBarClass(tier.priority)"
+                      :style="{ width: getBarWidth(tier.count, maxPriorityCount) }"
+                    />
+                  </div>
+                  <span class="font-mono text-xs font-semibold text-highlighted w-8 text-right tabular-nums shrink-0">
+                    {{ tier.count.toLocaleString() }}
+                  </span>
+                  <span class="font-mono text-[11px] text-dimmed w-9 text-right tabular-nums shrink-0">
+                    {{ getSharePercent(tier.count, stats.summary.totalInRange) }}%
+                  </span>
+                </NuxtLink>
+              </div>
             </div>
-          </UCard>
+          </section>
 
           <!-- Top Tags -->
-          <UCard :ui="{ body: 'p-4 sm:p-5' }">
-            <div class="flex items-center justify-between gap-2 mb-3">
-              <div>
-                <h2 class="text-sm font-semibold text-highlighted">
-                  Top Tags
-                </h2>
-                <p class="text-xs text-muted mt-0.5">
-                  Most frequent labels in this range
-                </p>
+          <section class="bg-default flex-1">
+            <div class="px-4 py-3 border-b border-default flex items-center justify-between gap-2">
+              <h2 class="text-xs font-mono font-semibold uppercase tracking-[0.08em] text-highlighted">
+                Top Tags
+              </h2>
+              <span class="font-mono text-[11px] text-dimmed tabular-nums">
+                {{ stats.topTags.length }}
+              </span>
+            </div>
+
+            <div class="p-4">
+              <div v-if="stats.topTags.length === 0" class="py-4 font-mono text-xs text-muted">
+                No tagged events in this range.
               </div>
-              <UIcon name="i-heroicons-tag" class="w-4 h-4 text-dimmed shrink-0" />
-            </div>
 
-            <div v-if="stats.topTags.length === 0" class="py-4 text-sm text-muted">
-              No tagged events in this range.
+              <div v-else class="flex flex-wrap gap-1.5">
+                <NuxtLink
+                  v-for="item in stats.topTags"
+                  :key="item.tag"
+                  :to="buildMessagesLink({ tag: item.tag })"
+                  class="inline-flex items-center gap-1.5 border border-default bg-muted/50 hover:bg-elevated hover:border-accented px-2 py-1 font-mono text-xs transition-colors"
+                >
+                  <span class="text-default truncate max-w-36">{{ item.tag }}</span>
+                  <span class="w-px h-3 bg-(--ui-border)" aria-hidden="true" />
+                  <span class="text-dimmed tabular-nums">{{ item.count }}</span>
+                </NuxtLink>
+              </div>
             </div>
-
-            <div v-else class="flex flex-wrap gap-1.5">
-              <NuxtLink
-                v-for="item in stats.topTags"
-                :key="item.tag"
-                :to="buildMessagesLink({ tag: item.tag })"
-                class="inline-flex items-center gap-1.5 rounded-md border border-default bg-elevated/40 hover:bg-elevated px-2.5 py-1 text-xs transition-colors"
-              >
-                <span class="text-default font-medium truncate max-w-36">{{ item.tag }}</span>
-                <span class="font-mono text-dimmed tabular-nums">{{ item.count }}</span>
-              </NuxtLink>
-            </div>
-          </UCard>
+          </section>
         </div>
       </div>
 
-      <!-- Row 4: Needs Attention & Recent Activity -->
-      <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+      <!-- Row 4: Unified hairline feed grid -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-px bg-(--ui-border) border border-default">
         <!-- Needs Attention -->
-        <UCard :ui="{ body: 'p-4 sm:p-5' }">
-          <div class="flex items-center justify-between gap-2 mb-3">
-            <div class="flex items-center gap-2 min-w-0">
-              <UIcon name="i-lucide-shield-alert" class="w-4 h-4 text-warning shrink-0" />
-              <h2 class="text-sm font-semibold text-highlighted">
-                Needs Attention
-              </h2>
-            </div>
+        <section class="bg-default flex flex-col min-w-0">
+          <div class="px-4 py-3 border-b border-default flex items-center justify-between gap-2">
+            <h2 class="text-xs font-mono font-semibold uppercase tracking-[0.08em] text-highlighted">
+              Needs Attention
+            </h2>
             <UButton
               :to="buildMessagesLink({ minPriority: '4' })"
               color="neutral"
@@ -504,73 +503,61 @@
               size="xs"
               trailing-icon="i-heroicons-chevron-right"
             >
-              View all
+              <span class="font-mono text-[11px]">View all</span>
             </UButton>
           </div>
 
           <div
             v-if="stats.recentHighPriority.length === 0"
-            class="py-8 flex flex-col items-center justify-center text-center"
+            class="py-10 px-4 flex flex-col items-center justify-center text-center"
           >
-            <UIcon name="i-heroicons-check-circle" class="w-8 h-8 text-success mb-2" />
-            <p class="text-sm font-medium text-highlighted">All clear</p>
-            <p class="text-xs text-muted mt-0.5">
+            <span class="font-mono text-xs uppercase tracking-[0.08em] text-success">All clear</span>
+            <p class="text-xs text-muted mt-1">
               No high or urgent alerts in this range.
             </p>
           </div>
 
-          <div v-else class="divide-y divide-default -mx-2">
+          <div v-else class="divide-y divide-default">
             <button
               v-for="msg in stats.recentHighPriority"
               :key="`attn-${msg.id}`"
               type="button"
-              class="w-full text-left px-2 py-2.5 flex items-start gap-2.5 hover:bg-elevated/50 rounded-md transition-colors cursor-pointer"
+              class="w-full text-left px-4 py-3 hover:bg-muted transition-colors cursor-pointer border-l-2"
+              :class="msg.priority === 5 ? 'border-l-error' : 'border-l-warning'"
               @click="openEventModal(msg, 'attention')"
             >
-              <span
-                class="w-2 h-2 rounded-full mt-2 shrink-0"
-                :class="getPriorityBarClass(msg.priority)"
-                :title="getPriorityLabel(msg.priority)"
-              />
-              <div class="min-w-0 flex-1">
-                <div class="flex items-center justify-between gap-2">
-                  <div class="flex items-center gap-1.5 min-w-0">
-                    <UIcon :name="getTopicIcon(msg.topic)" class="w-3.5 h-3.5 text-dimmed shrink-0" />
-                    <UBadge :color="getTopicColor(msg.topic)" variant="soft" size="xs">
-                      {{ msg.topic }}
-                    </UBadge>
-                    <UBadge
-                      :color="msg.priority === 5 ? 'error' : 'warning'"
-                      variant="subtle"
-                      size="xs"
-                    >
-                      {{ getPriorityLabel(msg.priority) }}
-                    </UBadge>
-                  </div>
-                  <span class="text-xs text-dimmed whitespace-nowrap shrink-0" :title="new Date(msg.time).toLocaleString()">
-                    {{ formatRelativeTime(msg.time, nowMs) }}
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2 min-w-0">
+                  <span
+                    class="font-mono text-[10px] font-semibold uppercase tracking-[0.08em] shrink-0"
+                    :class="msg.priority === 5 ? 'text-error' : 'text-warning'"
+                  >
+                    {{ getPriorityLabel(msg.priority) }}
                   </span>
+                  <span class="w-px h-3 bg-(--ui-border) shrink-0" aria-hidden="true" />
+                  <UIcon :name="getTopicIcon(msg.topic)" class="w-3.5 h-3.5 text-muted shrink-0" />
+                  <span class="font-mono text-xs text-muted truncate">{{ msg.topic }}</span>
                 </div>
-                <p class="text-sm font-medium text-highlighted mt-1 line-clamp-1 break-words">
-                  {{ msg.title || truncate(msg.message, 80) }}
-                </p>
-                <p v-if="msg.title && msg.message" class="text-xs text-muted mt-0.5 line-clamp-1 break-words">
-                  {{ truncate(msg.message, 100) }}
-                </p>
+                <span class="font-mono text-[11px] text-dimmed whitespace-nowrap shrink-0 tabular-nums" :title="new Date(msg.time).toLocaleString()">
+                  {{ formatRelativeTime(msg.time, nowMs) }}
+                </span>
               </div>
+              <p class="text-sm font-medium text-highlighted mt-1.5 line-clamp-1 break-words">
+                {{ msg.title || truncate(msg.message, 80) }}
+              </p>
+              <p v-if="msg.title && msg.message" class="text-xs text-muted mt-0.5 line-clamp-1 break-words">
+                {{ truncate(msg.message, 100) }}
+              </p>
             </button>
           </div>
-        </UCard>
+        </section>
 
         <!-- Recent Activity -->
-        <UCard :ui="{ body: 'p-4 sm:p-5' }">
-          <div class="flex items-center justify-between gap-2 mb-3">
-            <div class="flex items-center gap-2 min-w-0">
-              <UIcon name="i-lucide-activity" class="w-4 h-4 text-primary shrink-0" />
-              <h2 class="text-sm font-semibold text-highlighted">
-                Recent Activity
-              </h2>
-            </div>
+        <section class="bg-default flex flex-col min-w-0">
+          <div class="px-4 py-3 border-b border-default flex items-center justify-between gap-2">
+            <h2 class="text-xs font-mono font-semibold uppercase tracking-[0.08em] text-highlighted">
+              Recent Activity
+            </h2>
             <UButton
               :to="buildMessagesLink()"
               color="neutral"
@@ -578,39 +565,37 @@
               size="xs"
               trailing-icon="i-heroicons-chevron-right"
             >
-              All messages
+              <span class="font-mono text-[11px]">All messages</span>
             </UButton>
           </div>
 
           <div
             v-if="stats.recentMessages.length === 0"
-            class="py-8 text-center text-sm text-muted"
+            class="py-10 px-4 text-center font-mono text-xs text-muted"
           >
             No recent activity in this range.
           </div>
 
-          <div v-else class="divide-y divide-default -mx-2">
+          <div v-else class="divide-y divide-default">
             <button
               v-for="msg in stats.recentMessages"
               :key="`recent-${msg.id}`"
               type="button"
-              class="w-full text-left px-2 py-2.5 flex items-start gap-2.5 hover:bg-elevated/50 rounded-md transition-colors cursor-pointer"
+              class="w-full text-left px-4 py-3 flex items-start gap-2.5 hover:bg-muted transition-colors cursor-pointer"
               @click="openEventModal(msg, 'recent')"
             >
               <span
-                class="w-2 h-2 rounded-full mt-2 shrink-0"
+                class="w-1.5 h-1.5 mt-1.5 shrink-0"
                 :class="getPriorityBarClass(msg.priority)"
                 :title="getPriorityLabel(msg.priority)"
               />
               <div class="min-w-0 flex-1">
                 <div class="flex items-center justify-between gap-2">
                   <div class="flex items-center gap-1.5 min-w-0">
-                    <UIcon :name="getTopicIcon(msg.topic)" class="w-3.5 h-3.5 text-dimmed shrink-0" />
-                    <UBadge :color="getTopicColor(msg.topic)" variant="soft" size="xs">
-                      {{ msg.topic }}
-                    </UBadge>
+                    <UIcon :name="getTopicIcon(msg.topic)" class="w-3.5 h-3.5 text-muted shrink-0" />
+                    <span class="font-mono text-xs text-muted truncate">{{ msg.topic }}</span>
                   </div>
-                  <span class="text-xs text-dimmed whitespace-nowrap shrink-0" :title="new Date(msg.time).toLocaleString()">
+                  <span class="font-mono text-[11px] text-dimmed whitespace-nowrap shrink-0 tabular-nums" :title="new Date(msg.time).toLocaleString()">
                     {{ formatRelativeTime(msg.time, nowMs) }}
                   </span>
                 </div>
@@ -623,7 +608,7 @@
               </div>
             </button>
           </div>
-        </UCard>
+        </section>
       </div>
     </template>
 
@@ -646,8 +631,8 @@
     <!-- Setup modal -->
     <UModal v-model:open="isSetupOpen" :ui="setupModalUi">
       <template #title>
-        <span class="flex items-center gap-2 text-lg font-semibold text-highlighted">
-          <UIcon name="i-lucide-plug" class="w-5 h-5 text-primary shrink-0" />
+        <span class="flex items-center gap-2 text-sm font-mono font-semibold uppercase tracking-[0.06em] text-highlighted">
+          <UIcon name="i-lucide-plug" class="w-4 h-4 text-muted shrink-0" />
           Integrations &amp; Setup
         </span>
       </template>
@@ -682,22 +667,12 @@ import {
   type TimelineBucket,
 } from '~/utils/api';
 import { formatRelativeTime } from '~/utils/formatTime';
-import { getTopicColor, getTopicIcon, type TopicColor } from '~/utils/topicIcons';
+import { getTopicIcon } from '~/utils/topicIcons';
 
 useSeoMeta({
   title: 'Dashboard — AuditArr',
   description: 'Event breakdown, activity trends, and live alerts across your homelab services.',
 });
-
-const TOPIC_BAR_CLASS: Record<TopicColor, string> = {
-  primary: 'bg-primary',
-  secondary: 'bg-secondary',
-  success: 'bg-success',
-  info: 'bg-info',
-  warning: 'bg-warning',
-  error: 'bg-error',
-  neutral: 'bg-accented',
-};
 
 const rangeOptions: Array<{ value: DashboardRange; label: string }> = [
   { value: '24h', label: '24h' },
@@ -733,7 +708,7 @@ const nowMs = ref(Date.now());
 
 const setupModalUi = {
   content: 'max-w-3xl w-[calc(100vw-1rem)] sm:w-[calc(100vw-2rem)]',
-  header: 'shrink-0 relative items-start gap-3 p-3.5 sm:px-6 sm:py-4',
+  header: 'shrink-0 relative items-start gap-3 p-3.5 sm:px-6 sm:py-4 border-b border-default',
   wrapper: 'min-w-0 flex-1 pr-9',
   body: 'flex-1 min-h-0 overflow-y-auto overscroll-contain p-3.5 sm:p-6',
 };
@@ -790,18 +765,18 @@ const trendInfo = computed(() => {
   const prev = stats.value.summary.previousPeriodTotal;
   if (prev === 0) {
     if (current === 0) {
-      return { value: '0%', suffix: 'vs prior period', icon: '', colorClass: 'text-dimmed' };
+      return { value: '0%', suffix: 'vs prior period', colorClass: 'text-dimmed' };
     }
-    return { value: 'New', suffix: 'vs prior period', icon: 'i-heroicons-arrow-trending-up', colorClass: 'text-info' };
+    return { value: 'New', suffix: 'vs prior period', colorClass: 'text-highlighted' };
   }
   const pct = Math.round(((current - prev) / prev) * 100);
   if (pct > 0) {
-    return { value: `+${pct}%`, suffix: 'vs prior period', icon: 'i-heroicons-arrow-trending-up', colorClass: 'text-info' };
+    return { value: `+${pct}%`, suffix: 'vs prior period', colorClass: 'text-highlighted' };
   }
   if (pct < 0) {
-    return { value: `${pct}%`, suffix: 'vs prior period', icon: 'i-heroicons-arrow-trending-down', colorClass: 'text-success' };
+    return { value: `${pct}%`, suffix: 'vs prior period', colorClass: 'text-muted' };
   }
-  return { value: '0%', suffix: 'vs prior period', icon: '', colorClass: 'text-dimmed' };
+  return { value: '0%', suffix: 'vs prior period', colorClass: 'text-dimmed' };
 });
 
 const topTopic = computed(() => stats.value?.byTopic[0] ?? null);
@@ -845,12 +820,12 @@ const getPriorityLabel = (priority: number) => {
 
 const getPriorityBarClass = (priority: number) => {
   return {
-    1: 'bg-accented',
-    2: 'bg-info',
-    3: 'bg-success',
+    1: 'bg-accented/60',
+    2: 'bg-accented',
+    3: 'bg-inverted/65',
     4: 'bg-warning',
     5: 'bg-error',
-  }[priority] ?? 'bg-success';
+  }[priority] ?? 'bg-inverted/65';
 };
 
 const truncate = (str: string, length: number) => {
@@ -960,16 +935,10 @@ const liveButtonLabel = computed(() => {
   return 'Connecting';
 });
 
-const liveButtonColor = computed<'success' | 'warning' | 'neutral'>(() => {
-  if (!liveEnabled.value || sseState.value === 'paused') return 'neutral';
-  if (sseState.value === 'connected') return 'success';
-  return 'warning';
-});
-
-const liveButtonIcon = computed(() => {
-  if (!liveEnabled.value || sseState.value === 'paused') return 'i-heroicons-pause';
-  if (sseState.value === 'connected') return 'i-heroicons-signal';
-  return 'i-heroicons-arrow-path';
+const liveSquareClass = computed(() => {
+  if (!liveEnabled.value || sseState.value === 'paused') return 'bg-accented';
+  if (sseState.value === 'connected') return 'bg-success';
+  return 'bg-warning';
 });
 
 const liveButtonTitle = computed(() => {

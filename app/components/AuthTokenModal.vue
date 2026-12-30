@@ -74,7 +74,7 @@
           Cancel
         </UButton>
         <UButton
-          color="primary"
+          color="neutral"
           variant="solid"
           size="sm"
           icon="i-heroicons-check"

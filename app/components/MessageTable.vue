@@ -1,10 +1,15 @@
 <template>
-  <UCard :ui="{ body: 'p-0 sm:p-0' }">
+  <div class="border border-default bg-default overflow-hidden">
     <UTable
       :data="messages"
       :columns="columns"
       :loading="loading"
-      :ui="{ tr: 'cursor-pointer transition-colors hover:bg-elevated/60', th: 'px-2 py-2.5 sm:px-4 sm:py-3.5', td: 'px-2 py-3 sm:p-4' }"
+      :ui="{
+        thead: 'bg-muted/60 border-b border-default',
+        th: 'px-2 py-2 sm:px-3.5 sm:py-2.5 font-mono text-[11px] font-medium uppercase tracking-[0.06em] text-dimmed',
+        td: 'px-2 py-2.5 sm:px-3.5 sm:py-3',
+        tr: 'cursor-pointer transition-colors hover:bg-muted/70',
+      }"
       @select="(_, row) => $emit('select', row.original)"
     >
       <!-- Select all header checkbox -->
@@ -34,36 +39,32 @@
         <span class="sr-only sm:not-sr-only">Priority</span>
       </template>
 
-      <!-- Priority — semantic colored dot -->
+      <!-- Priority — sharp signal square -->
       <template #priority-cell="{ row }">
         <div class="flex justify-center">
           <span
-            :class="getPriorityDotClass(row.original.priority)"
-            class="inline-block w-2.5 h-2.5 rounded-full"
+            :class="getPrioritySquareClass(row.original.priority)"
+            class="inline-block w-2 h-2"
             :title="getPriorityLabel(row.original.priority)"
           />
         </div>
       </template>
 
-      <!-- Topic — brand icon + clickable badge -->
+      <!-- Topic — monochrome icon + plain mono text -->
       <template #topic-cell="{ row }">
         <button
           type="button"
-          class="inline-flex items-center gap-2 cursor-pointer hover:opacity-80 transition-opacity"
+          class="inline-flex items-center gap-2 cursor-pointer text-default hover:text-highlighted transition-colors"
           :title="`Filter by topic: ${row.original.topic}`"
           @click.stop="$emit('filter-topic', row.original.topic)"
         >
           <UIcon
             :name="getTopicIcon(row.original.topic)"
-            class="w-4 h-4 flex-shrink-0"
+            class="w-3.5 h-3.5 text-muted flex-shrink-0"
           />
-          <UBadge
-            :color="getTopicColor(row.original.topic)"
-            variant="soft"
-            size="sm"
-          >
+          <span class="font-mono text-xs">
             {{ row.original.topic }}
-          </UBadge>
+          </span>
         </button>
       </template>
 
@@ -75,14 +76,14 @@
             :src="getThumbnail(row.original)"
             :alt="row.original.title || row.original.topic"
             loading="lazy"
-            class="w-8 h-11 rounded object-cover border border-default shrink-0 hidden sm:block"
+            class="w-8 h-11 object-cover border border-default shrink-0 hidden sm:block"
             @error="handleThumbnailError(getThumbnail(row.original))"
           >
           <div class="min-w-0 flex-1">
             <div class="sm:hidden flex items-center justify-between gap-2 mb-1">
               <button
                 type="button"
-                class="inline-flex items-center gap-1.5 cursor-pointer hover:opacity-80 transition-opacity min-w-0"
+                class="inline-flex items-center gap-1.5 cursor-pointer text-muted hover:text-highlighted transition-colors min-w-0"
                 :aria-label="`Filter messages by topic ${row.original.topic}`"
                 @click.stop="$emit('filter-topic', row.original.topic)"
               >
@@ -90,36 +91,29 @@
                   :name="getTopicIcon(row.original.topic)"
                   class="w-3.5 h-3.5 flex-shrink-0"
                 />
-                <UBadge
-                  :color="getTopicColor(row.original.topic)"
-                  variant="soft"
-                  size="xs"
-                >
+                <span class="font-mono text-xs truncate">
                   {{ row.original.topic }}
-                </UBadge>
+                </span>
               </button>
               <span
-                class="text-xs text-dimmed whitespace-nowrap shrink-0"
+                class="font-mono text-[11px] text-dimmed whitespace-nowrap shrink-0 tabular-nums"
                 :title="new Date(row.original.time).toLocaleString()"
               >
                 {{ formatRelativeTime(row.original.time, nowMs) }}
               </span>
             </div>
             <div class="flex items-center gap-2 min-w-0">
-              <p class="font-medium text-highlighted line-clamp-1 break-words min-w-0">
+              <p class="text-sm font-medium text-highlighted line-clamp-1 break-words min-w-0">
                 {{ row.original.title || truncate(row.original.message, 80) }}
               </p>
-              <UBadge
+              <span
                 v-if="isHighlighted(row.original.id)"
-                color="primary"
-                variant="soft"
-                size="xs"
-                class="shrink-0"
+                class="border border-default bg-elevated px-1 py-0.5 font-mono text-[10px] uppercase tracking-wider text-highlighted shrink-0"
               >
                 New
-              </UBadge>
+              </span>
             </div>
-            <p v-if="row.original.title && row.original.message" class="text-sm text-muted mt-0.5 line-clamp-2 break-words">
+            <p v-if="row.original.title && row.original.message" class="text-xs text-muted mt-0.5 line-clamp-2 break-words">
               {{ truncate(row.original.message, 120) }}
             </p>
             <div v-if="row.original.tags?.length" class="md:hidden flex flex-wrap items-center gap-1 mt-1.5">
@@ -127,21 +121,15 @@
                 v-for="tag in row.original.tags.slice(0, 2)"
                 :key="tag"
                 type="button"
-                class="inline-flex cursor-pointer hover:opacity-80 transition-opacity"
+                class="inline-flex border border-default bg-muted/50 hover:border-accented px-1.5 py-0.5 font-mono text-[10px] text-muted hover:text-highlighted cursor-pointer transition-colors"
                 :aria-label="`Filter messages by tag ${tag}`"
                 @click.stop="$emit('filter-tag', tag)"
               >
-                <UBadge
-                  color="neutral"
-                  variant="subtle"
-                  size="xs"
-                >
-                  {{ tag }}
-                </UBadge>
+                {{ tag }}
               </button>
               <span
                 v-if="row.original.tags.length > 2"
-                class="text-xs text-dimmed"
+                class="font-mono text-[10px] text-dimmed"
                 :title="row.original.tags.slice(2).join(', ')"
               >
                 +{{ row.original.tags.length - 2 }}
@@ -154,35 +142,29 @@
       <!-- Time (desktop/tablet) -->
       <template #time-cell="{ row }">
         <span
-          class="text-sm text-muted whitespace-nowrap"
+          class="font-mono text-xs text-dimmed whitespace-nowrap tabular-nums"
           :title="new Date(row.original.time).toLocaleString()"
         >
           {{ formatRelativeTime(row.original.time, nowMs) }}
         </span>
       </template>
 
-      <!-- Tags (clickable, hidden on narrow screens) -->
+      <!-- Tags (clickable sharp mono chips, hidden on narrow screens) -->
       <template #tags-cell="{ row }">
-        <div v-if="row.original.tags?.length" class="flex flex-wrap gap-1">
+        <div v-if="row.original.tags?.length" class="flex flex-wrap items-center gap-1">
           <button
             v-for="tag in row.original.tags.slice(0, 2)"
             :key="tag"
             type="button"
-            class="inline-flex cursor-pointer hover:opacity-80 transition-opacity"
+            class="inline-flex border border-default bg-muted/50 hover:border-accented px-1.5 py-0.5 font-mono text-[11px] text-muted hover:text-highlighted cursor-pointer transition-colors"
             :title="`Filter by tag: ${tag}`"
             @click.stop="$emit('filter-tag', tag)"
           >
-            <UBadge
-              color="neutral"
-              variant="subtle"
-              size="sm"
-            >
-              {{ tag }}
-            </UBadge>
+            {{ tag }}
           </button>
           <span
             v-if="row.original.tags.length > 2"
-            class="text-sm text-dimmed"
+            class="font-mono text-[11px] text-dimmed tabular-nums"
             :title="row.original.tags.slice(2).join(', ')"
           >
             +{{ row.original.tags.length - 2 }}
@@ -190,14 +172,14 @@
         </div>
       </template>
     </UTable>
-  </UCard>
+  </div>
 </template>
 
 <script setup lang="ts">
 import type { TableColumn } from '@nuxt/ui';
 import type { MessageResponse } from '~/utils/api';
 import { formatRelativeTime } from '~/utils/formatTime';
-import { getTopicIcon, getTopicColor } from '~/utils/topicIcons';
+import { getTopicIcon } from '~/utils/topicIcons';
 
 const props = withDefaults(defineProps<{
   messages: MessageResponse[];
@@ -318,13 +300,13 @@ const getPriorityLabel = (priority: number) => {
   return { 1: 'Min', 2: 'Low', 3: 'Default', 4: 'High', 5: 'Urgent' }[priority] ?? 'Default';
 };
 
-const getPriorityDotClass = (priority: number) => {
+const getPrioritySquareClass = (priority: number) => {
   return {
-    1: 'bg-accented',
-    2: 'bg-info',
-    3: 'bg-success',
+    1: 'bg-accented/50',
+    2: 'bg-accented',
+    3: 'bg-inverted/45',
     4: 'bg-warning',
     5: 'bg-error',
-  }[priority] ?? 'bg-success';
+  }[priority] ?? 'bg-inverted/45';
 };
 </script>
