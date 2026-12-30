@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.0](https://github.com/richipargo/auditarr/compare/v1.0.0...v1.1.0) (2026-12-30)
+
+
+### Features
+
+* **dashboard:** replace homepage with event breakdown dashboard and /api/stats ([f8382e2](https://github.com/richipargo/auditarr/commit/f8382e2870e21a08a92290c0f6877fd424fc496d))
+
 ## 1.0.0 (2026-12-30)
 
 
