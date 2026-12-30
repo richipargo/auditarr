@@ -493,18 +493,36 @@
         <!-- Needs Attention -->
         <section class="bg-default flex flex-col min-w-0">
           <div class="px-4 py-3 border-b border-default flex items-center justify-between gap-2">
-            <h2 class="text-xs font-mono font-semibold uppercase tracking-[0.08em] text-highlighted">
-              Needs Attention
-            </h2>
-            <UButton
-              :to="buildMessagesLink({ minPriority: '4' })"
-              color="neutral"
-              variant="ghost"
-              size="xs"
-              trailing-icon="i-heroicons-chevron-right"
-            >
-              <span class="font-mono text-[11px]">View all</span>
-            </UButton>
+            <div class="flex items-center gap-2 min-w-0">
+              <h2 class="text-xs font-mono font-semibold uppercase tracking-[0.08em] text-highlighted">
+                Needs Attention
+              </h2>
+              <span class="font-mono text-[11px] text-dimmed tabular-nums">
+                {{ stats.summary.unacknowledgedHighPriorityCount.toLocaleString() }}
+              </span>
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              <UButton
+                v-if="stats.summary.unacknowledgedHighPriorityCount > 0"
+                color="neutral"
+                variant="ghost"
+                size="xs"
+                icon="i-heroicons-check"
+                aria-label="Acknowledge all alerts"
+                @click="handleAcknowledgeAll"
+              >
+                <span class="font-mono text-[11px]">Ack all</span>
+              </UButton>
+              <UButton
+                :to="buildMessagesLink({ minPriority: '4', acknowledged: 'false' })"
+                color="neutral"
+                variant="ghost"
+                size="xs"
+                trailing-icon="i-heroicons-chevron-right"
+              >
+                <span class="font-mono text-[11px]">View all</span>
+              </UButton>
+            </div>
           </div>
 
           <div
@@ -518,37 +536,52 @@
           </div>
 
           <div v-else class="divide-y divide-default">
-            <button
+            <div
               v-for="msg in stats.recentHighPriority"
               :key="`attn-${msg.id}`"
-              type="button"
-              class="w-full text-left px-4 py-3 hover:bg-muted transition-colors cursor-pointer border-l-2"
+              class="flex items-stretch border-l-2 hover:bg-muted transition-colors"
               :class="msg.priority === 5 ? 'border-l-error' : 'border-l-warning'"
-              @click="openEventModal(msg, 'attention')"
             >
-              <div class="flex items-center justify-between gap-2">
-                <div class="flex items-center gap-2 min-w-0">
-                  <span
-                    class="font-mono text-[10px] font-semibold uppercase tracking-[0.08em] shrink-0"
-                    :class="msg.priority === 5 ? 'text-error' : 'text-warning'"
-                  >
-                    {{ getPriorityLabel(msg.priority) }}
+              <button
+                type="button"
+                class="flex-1 min-w-0 text-left px-4 py-3 cursor-pointer"
+                @click="openEventModal(msg, 'attention')"
+              >
+                <div class="flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-2 min-w-0">
+                    <span
+                      class="font-mono text-[10px] font-semibold uppercase tracking-[0.08em] shrink-0"
+                      :class="msg.priority === 5 ? 'text-error' : 'text-warning'"
+                    >
+                      {{ getPriorityLabel(msg.priority) }}
+                    </span>
+                    <span class="w-px h-3 bg-(--ui-border) shrink-0" aria-hidden="true" />
+                    <UIcon :name="getTopicIcon(msg.topic)" class="w-3.5 h-3.5 text-muted shrink-0" />
+                    <span class="font-mono text-xs text-muted truncate">{{ msg.topic }}</span>
+                  </div>
+                  <span class="font-mono text-[11px] text-dimmed whitespace-nowrap shrink-0 tabular-nums" :title="new Date(msg.time).toLocaleString()">
+                    {{ formatRelativeTime(msg.time, nowMs) }}
                   </span>
-                  <span class="w-px h-3 bg-(--ui-border) shrink-0" aria-hidden="true" />
-                  <UIcon :name="getTopicIcon(msg.topic)" class="w-3.5 h-3.5 text-muted shrink-0" />
-                  <span class="font-mono text-xs text-muted truncate">{{ msg.topic }}</span>
                 </div>
-                <span class="font-mono text-[11px] text-dimmed whitespace-nowrap shrink-0 tabular-nums" :title="new Date(msg.time).toLocaleString()">
-                  {{ formatRelativeTime(msg.time, nowMs) }}
-                </span>
+                <p class="text-sm font-medium text-highlighted mt-1.5 line-clamp-1 break-words">
+                  {{ msg.title || truncate(msg.message, 80) }}
+                </p>
+                <p v-if="msg.title && msg.message" class="text-xs text-muted mt-0.5 line-clamp-1 break-words">
+                  {{ truncate(msg.message, 100) }}
+                </p>
+              </button>
+              <div class="flex items-center pr-2 shrink-0">
+                <UButton
+                  color="neutral"
+                  variant="ghost"
+                  size="xs"
+                  icon="i-heroicons-check"
+                  aria-label="Acknowledge alert"
+                  title="Acknowledge alert"
+                  @click.stop="handleAcknowledgeMessage(msg.id, true)"
+                />
               </div>
-              <p class="text-sm font-medium text-highlighted mt-1.5 line-clamp-1 break-words">
-                {{ msg.title || truncate(msg.message, 80) }}
-              </p>
-              <p v-if="msg.title && msg.message" class="text-xs text-muted mt-0.5 line-clamp-1 break-words">
-                {{ truncate(msg.message, 100) }}
-              </p>
-            </button>
+            </div>
           </div>
         </section>
 
@@ -622,6 +655,7 @@
       :position-label="modalPositionLabel"
       :now-ms="nowMs"
       @delete="handleDeleteMessage"
+      @acknowledge="handleAcknowledgeMessage"
       @previous="openPreviousMessage"
       @next="openNextMessage"
       @filter-topic="handleModalFilterTopic"
@@ -696,7 +730,7 @@ const toast = useToast();
 const { token: apiToken, openAuthModal } = useApiToken();
 
 const initialRange: DashboardRange = isDashboardRange(route.query.range) ? route.query.range : '7d';
-const { stats, range, loading, error, loadStats, setRange, removeMessage } = useDashboard(initialRange);
+const { stats, range, loading, error, loadStats, setRange, removeMessage, acknowledgeAlert, acknowledgeAllAlerts } = useDashboard(initialRange);
 const { isOpen: isModalOpen, selectedMessage, open: openMessageModal, close: closeMessageModal } = useMessageModal();
 
 const modalSource = ref<'attention' | 'recent'>('recent');
@@ -917,6 +951,51 @@ const handleDeleteMessage = async (id: string) => {
   }
 };
 
+const handleAcknowledgeMessage = async (id: string, acknowledged: boolean) => {
+  try {
+    const updated = await acknowledgeAlert(id, acknowledged);
+    if (selectedMessage.value?.id === id) {
+      selectedMessage.value = updated;
+    }
+    toast.add({
+      title: acknowledged ? 'Alert acknowledged' : 'Alert reopened',
+      color: 'success',
+    });
+  }
+  catch (e) {
+    if (isUnauthorizedError(e)) {
+      openAuthModal();
+      return;
+    }
+    toast.add({
+      title: 'Failed to update alert',
+      description: e instanceof Error ? e.message : 'Request failed',
+      color: 'error',
+    });
+  }
+};
+
+const handleAcknowledgeAll = async () => {
+  try {
+    const count = await acknowledgeAllAlerts();
+    toast.add({
+      title: `Acknowledged ${count} ${count === 1 ? 'alert' : 'alerts'}`,
+      color: 'success',
+    });
+  }
+  catch (e) {
+    if (isUnauthorizedError(e)) {
+      openAuthModal();
+      return;
+    }
+    toast.add({
+      title: 'Failed to acknowledge alerts',
+      description: e instanceof Error ? e.message : 'Request failed',
+      color: 'error',
+    });
+  }
+};
+
 const handleModalFilterTopic = (topic: string) => {
   closeMessageModal();
   void router.push(buildMessagesLink({ topic }));
@@ -987,6 +1066,7 @@ const connectStream = () => {
     }
   });
   eventSource.addEventListener('message', scheduleLiveRefresh);
+  eventSource.addEventListener('updated', scheduleLiveRefresh);
   eventSource.addEventListener('deleted', scheduleLiveRefresh);
 };
 

@@ -1,7 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   buildUpstreamRequest,
+  getRelayConfig,
+  parseMinPriority,
   relayToUpstreamNtfy,
+  shouldRelayPriority,
   shouldRelayTopic,
   type RelayConfig,
 } from '../../server/utils/relay';
@@ -25,6 +28,7 @@ const baseConfig: RelayConfig = {
   upstreamUser: '',
   upstreamPassword: '',
   upstreamTopics: [],
+  minPriority: 0,
   timeoutMs: 3000,
 };
 
@@ -71,7 +75,49 @@ describe('relay utilities', () => {
       fetchFn,
     })).toEqual({ forwarded: false });
 
+    expect(await relayToUpstreamNtfy(sampleMessage, {
+      config: { ...baseConfig, minPriority: 5 },
+      fetchFn,
+    })).toEqual({ forwarded: false });
+
     expect(fetchFn).not.toHaveBeenCalled();
+  });
+
+  it('parses and enforces minimum priority threshold for upstream relay', async () => {
+    expect(shouldRelayPriority(1, 0)).toBe(true);
+    expect(shouldRelayPriority(3, 4)).toBe(false);
+    expect(shouldRelayPriority(4, 4)).toBe(true);
+    expect(shouldRelayPriority(5, 4)).toBe(true);
+
+    expect(parseMinPriority(undefined)).toBe(0);
+    expect(parseMinPriority('4')).toBe(4);
+    expect(parseMinPriority('high')).toBe(4);
+    expect(parseMinPriority('URGENT')).toBe(5);
+    expect(parseMinPriority('invalid')).toBe(0);
+
+    const prevAuditarr = process.env.AUDITARR_UPSTREAM_MIN_PRIORITY;
+    const prevNuxt = process.env.NUXT_UPSTREAM_MIN_PRIORITY;
+    try {
+      delete process.env.NUXT_UPSTREAM_MIN_PRIORITY;
+      process.env.AUDITARR_UPSTREAM_MIN_PRIORITY = 'high';
+      expect(getRelayConfig().minPriority).toBe(4);
+
+      process.env.AUDITARR_UPSTREAM_MIN_PRIORITY = '5';
+      expect(getRelayConfig().minPriority).toBe(5);
+    }
+    finally {
+      if (prevAuditarr === undefined) delete process.env.AUDITARR_UPSTREAM_MIN_PRIORITY;
+      else process.env.AUDITARR_UPSTREAM_MIN_PRIORITY = prevAuditarr;
+      if (prevNuxt === undefined) delete process.env.NUXT_UPSTREAM_MIN_PRIORITY;
+      else process.env.NUXT_UPSTREAM_MIN_PRIORITY = prevNuxt;
+    }
+
+    const okFetch = vi.fn<typeof fetch>().mockResolvedValue(new Response('ok', { status: 200 }));
+    expect(await relayToUpstreamNtfy(sampleMessage, {
+      config: { ...baseConfig, minPriority: 4 },
+      fetchFn: okFetch,
+    })).toEqual({ forwarded: true, status: 200 });
+    expect(okFetch).toHaveBeenCalledTimes(1);
   });
 
   it('handles HTTP failures and network exceptions gracefully', async () => {

@@ -1,6 +1,12 @@
 import { z } from 'zod';
 
 const emptyToUndefined = (val: unknown) => (val === '' || val === null ? undefined : val);
+const optionalBooleanQuery = (val: unknown) => {
+  if (val === 'true' || val === '1' || val === true) return true;
+  if (val === 'false' || val === '0' || val === false) return false;
+  if (val === '' || val === null || val === undefined) return undefined;
+  return val;
+};
 
 // ntfy.sh action schema
 export const actionSchema = z.object({
@@ -119,6 +125,7 @@ export const messageResponseSchema = z.object({
   icon: z.url().optional(),
   actions: z.array(actionSchema).optional(),
   event: z.string(),
+  acknowledgedAt: z.string().optional(),
   // Rich metadata for *arr applications
   metadata: richMetadataSchema.optional(),
 });
@@ -149,6 +156,7 @@ export const messageFiltersSchema = z.object({
   minPriority: z.preprocess(emptyToUndefined, z.coerce.number().int().min(1).max(5).optional()),
   startDate: z.string().optional(),
   endDate: z.string().optional(),
+  acknowledged: z.preprocess(optionalBooleanQuery, z.boolean().optional()),
   limit: z.coerce.number().int().min(1).max(500).default(50),
   offset: z.coerce.number().int().min(0).default(0),
 });
@@ -162,8 +170,22 @@ export const exportQuerySchema = z.object({
   minPriority: z.preprocess(emptyToUndefined, z.coerce.number().int().min(1).max(5).optional()),
   startDate: z.string().optional(),
   endDate: z.string().optional(),
+  acknowledged: z.preprocess(optionalBooleanQuery, z.boolean().optional()),
   format: z.enum(['json', 'csv']).default('json'),
   limit: z.coerce.number().int().min(1).max(10000).default(5000),
+});
+
+// Acknowledge message schemas
+export const acknowledgeMessageBodySchema = z.object({
+  acknowledged: z.boolean().default(true),
+});
+
+export const bulkAcknowledgeMessagesBodySchema = z.object({
+  acknowledged: z.boolean().default(true),
+  ids: z.array(z.coerce.number().int().positive()).min(1).max(500).optional(),
+  topic: z.string().optional(),
+  minPriority: z.coerce.number().int().min(1).max(5).optional(),
+  all: z.boolean().optional(),
 });
 
 // Bulk delete query and body schemas
@@ -242,6 +264,8 @@ export const dashboardStatsSchema = z.object({
     activeTopics: z.number().int().min(0),
     highPriorityCount: z.number().int().min(0),
     urgentCount: z.number().int().min(0),
+    unacknowledgedHighPriorityCount: z.number().int().min(0),
+    unacknowledgedUrgentCount: z.number().int().min(0),
     last24hCount: z.number().int().min(0),
   }),
   timelineGranularity: z.enum(['hour', 'day']),
@@ -263,6 +287,8 @@ export type MessageFilters = z.infer<typeof messageFiltersSchema>;
 export type ExportQuery = z.infer<typeof exportQuerySchema>;
 export type DeleteMessagesQuery = z.infer<typeof deleteMessagesQuerySchema>;
 export type DeleteMessagesBody = z.infer<typeof deleteMessagesBodySchema>;
+export type AcknowledgeMessageBody = z.infer<typeof acknowledgeMessageBodySchema>;
+export type BulkAcknowledgeMessagesBody = z.infer<typeof bulkAcknowledgeMessagesBodySchema>;
 export type HealthResponse = z.infer<typeof healthResponseSchema>;
 export type TopicMessagesQuery = z.infer<typeof topicMessagesQuerySchema>;
 export type PriorityName = z.infer<typeof priorityNameSchema>;

@@ -1,5 +1,5 @@
 import { db, schema } from '@nuxthub/db';
-import { and, asc, desc, eq, gte, lt, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, isNull, lt, sql } from 'drizzle-orm';
 import { defineEventHandler, getQuery, setResponseStatus, type H3Event } from 'h3';
 import {
   dashboardQuerySchema,
@@ -132,6 +132,8 @@ export default defineEventHandler(async (event: H3Event) => {
     const urgentWhere = rangeWhere
       ? and(rangeWhere, eq(schema.messages.priority, 5))
       : eq(schema.messages.priority, 5);
+    const unackHighPriorityWhere = and(highPriorityWhere, isNull(schema.messages.acknowledgedAt));
+    const unackUrgentWhere = and(urgentWhere, isNull(schema.messages.acknowledgedAt));
 
     const summaryQuery = db
       .select({
@@ -145,6 +147,8 @@ export default defineEventHandler(async (event: H3Event) => {
           : sql<number>`0`,
         highPriorityCount: sql<number>`coalesce(sum(case when ${highPriorityWhere} then 1 else 0 end), 0)`,
         urgentCount: sql<number>`coalesce(sum(case when ${urgentWhere} then 1 else 0 end), 0)`,
+        unacknowledgedHighPriorityCount: sql<number>`coalesce(sum(case when ${unackHighPriorityWhere} then 1 else 0 end), 0)`,
+        unacknowledgedUrgentCount: sql<number>`coalesce(sum(case when ${unackUrgentWhere} then 1 else 0 end), 0)`,
       })
       .from(schema.messages);
 
@@ -216,7 +220,7 @@ export default defineEventHandler(async (event: H3Event) => {
     const recentHighPriorityQuery = db
       .select()
       .from(schema.messages)
-      .where(highPriorityWhere)
+      .where(unackHighPriorityWhere)
       .orderBy(desc(schema.messages.createdAt), desc(schema.messages.id))
       .limit(5);
 
@@ -252,6 +256,8 @@ export default defineEventHandler(async (event: H3Event) => {
       previousPeriodTotal: 0,
       highPriorityCount: 0,
       urgentCount: 0,
+      unacknowledgedHighPriorityCount: 0,
+      unacknowledgedUrgentCount: 0,
     };
 
     const byTopic = topicRows.map(row => ({
@@ -303,6 +309,8 @@ export default defineEventHandler(async (event: H3Event) => {
         activeTopics: byTopic.length,
         highPriorityCount: Number(summary.highPriorityCount),
         urgentCount: Number(summary.urgentCount),
+        unacknowledgedHighPriorityCount: Number(summary.unacknowledgedHighPriorityCount),
+        unacknowledgedUrgentCount: Number(summary.unacknowledgedUrgentCount),
         last24hCount: Number(summary.last24hCount),
       },
       timelineGranularity: granularity,

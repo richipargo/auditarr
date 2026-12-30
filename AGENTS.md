@@ -44,21 +44,21 @@ Note: set `NUXT_TELEMETRY_DISABLED=1` in non-interactive shells if `nuxt prepare
 
 ### Database (`server/db/`, `server/plugins/`, `server/tasks/`)
 
-- Schema: `server/db/schema.sqlite.ts` (`messages` table with autoincrement integer `id`, `topic`, `message`, `title`, `priority`, `tags`, `click`, `icon`, `actions`, `metadata`, `event`, integer timestamp `createdAt`, plus topic/createdAt/priority indexes).
+- Schema: `server/db/schema.sqlite.ts` (`messages` table with autoincrement integer `id`, `topic`, `message`, `title`, `priority`, `tags`, `click`, `icon`, `actions`, `metadata`, `event`, integer timestamp `createdAt`, nullable integer timestamp `acknowledgedAt`, plus topic/createdAt/priority/acknowledgedAt indexes).
 - Migrations: `server/db/migrations/sqlite/` (managed exclusively via `npx nuxt db generate` and `npx nuxt db migrate`).
 - Do **not** create a manual `drizzle.config.ts`; NuxtHub generates `.nuxt/hub/db/drizzle.config.ts`.
 - Access the DB with `import { db, schema } from '@nuxthub/db'`.
 - `server/plugins/sqlite-wal.ts` enables SQLite `WAL` mode and `busy_timeout = 5000` (skipped in `NODE_ENV=test`).
-- Tasks: `server/tasks/seed.ts` (`db:seed`) and `server/tasks/prune.ts` (`db:prune`, scheduled daily at `0 3 * * *` via `nitro.scheduledTasks`).
+- Tasks: `server/tasks/db/seed.ts` (`db:seed`) and `server/tasks/db/prune.ts` (`db:prune`, scheduled daily at `0 3 * * *` via `nitro.scheduledTasks`).
 
 ### Schemas & Utilities (`server/schemas/`, `server/utils/`)
 
-- `server/schemas/message.ts`: Zod v4 schemas including `messageFiltersSchema` (`priority`, `minPriority`, `tag`, `topic`, `search`, `startDate`, `endDate`, `limit`, `offset`), `dashboardQuerySchema`, `dashboardStatsSchema`, `exportQuerySchema`, `deleteMessagesQuerySchema`, `deleteMessagesBodySchema`, `healthResponseSchema`, `tagsArraySchema`, and `messagesPageSchema`.
+- `server/schemas/message.ts`: Zod v4 schemas including `messageFiltersSchema` (`priority`, `minPriority`, `tag`, `topic`, `search`, `startDate`, `endDate`, `acknowledged`, `limit`, `offset`), `dashboardQuerySchema`, `dashboardStatsSchema`, `exportQuerySchema`, `acknowledgeMessageBodySchema`, `bulkAcknowledgeMessagesBodySchema`, `deleteMessagesQuerySchema`, `deleteMessagesBodySchema`, `healthResponseSchema`, `tagsArraySchema`, and `messagesPageSchema`.
 - `server/utils/messages.ts`: DB row -> `MessageResponse` mapper.
 - `server/utils/ntfy.ts`: topic normalization, strict priority parsing, case-insensitive header/query/JSON extraction (saving incoming JSON bodies under `metadata.rawPayload`, capped at 128 KB via `normalizeRawPayload`), inclusive UTC date bounds, Bearer/Basic/query auth, `verifyOptionalReadAuth`, and `sendUnauthorized`.
 - `server/utils/filters.ts`: shared Drizzle SQL filter builder (`json_valid` + `json_each` exact tag matching).
-- `server/utils/eventBus.ts`: in-memory pub/sub broker for SSE `message` and `deleted` events.
-- `server/utils/relay.ts`: optional upstream ntfy forwarding with `X-AuditArr-Relayed: 1` loop guard and timeout handling.
+- `server/utils/eventBus.ts`: in-memory pub/sub broker for SSE `message`, `updated`, and `deleted` events.
+- `server/utils/relay.ts`: optional upstream ntfy forwarding with `X-AuditArr-Relayed: 1` loop guard, `AUDITARR_UPSTREAM_MIN_PRIORITY` threshold filter, and timeout handling.
 - `server/utils/ingest.ts`: shared `persistMessage` helper (`.returning()`, live event publish, optional relay).
 - `server/utils/arrWebhooks.ts`: native Sonarr, Radarr, Prowlarr (`Grab`, `Health`, `HealthRestored`, `ApplicationUpdate`, `Test`), Zerobyte (Generic Webhook notifications + `backup.pre`/`backup.post` lifecycle hooks), Portabase (`EventPayload` backup/restore/health/audit alerts), Shelfmark (Apprise JSON + structured book/audiobook request & download events), and generic webhook parsers extracting rich metadata, indexer categories/flags, posters/fanart, IMDb/TMDb/TVDb IDs, backup summaries, database/audit fields, and book details.
 - `server/utils/rootPublish.ts`: shared `handleRootNtfyPublish` handler backing both `POST /api` and `POST /` for root ntfy.sh JSON publishing (Portabase ntfy and Apprise `ntfy://` clients).
@@ -75,8 +75,9 @@ All handlers import H3 helpers explicitly from `'h3'` for direct Node-environmen
 - `GET /api/topics` & `GET /api/tags`: sorted distinct topics/tags (optional read auth).
 - `GET /api/stats`: SQL-aggregated event breakdown dashboard data (`?range=24h|7d|30d|all`, optional read auth).
 - `GET /api/messages`: paginated/filtered `MessagesPage` with SQL-aggregated stats (optional read auth).
+- `PATCH /api/messages/[id]` & `PATCH /api/messages`: single and bulk alert acknowledgment (auth-protected when configured).
 - `DELETE /api/messages/[id]` & `DELETE /api/messages`: single and bulk delete (auth-protected when configured).
-- `GET /api/stream`: SSE live stream (`connected`, `message`, `deleted`, `ping`; optional `?topic=`).
+- `GET /api/stream`: SSE live stream (`connected`, `message`, `updated`, `deleted`, `ping`; optional `?topic=`).
 - `GET /api/export`: filtered JSON or RFC 4180 CSV download.
 - `GET /api/health`: always-public DB connectivity, message count, and `version` check.
 

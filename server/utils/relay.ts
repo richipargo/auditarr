@@ -10,6 +10,7 @@ export interface RelayConfig {
   upstreamUser: string;
   upstreamPassword: string;
   upstreamTopics: string[];
+  minPriority: number;
   timeoutMs: number;
 }
 
@@ -25,7 +26,38 @@ interface RelayRuntimeConfig {
   upstreamUser?: string;
   upstreamPassword?: string;
   upstreamTopics?: string;
+  upstreamMinPriority?: number | string;
   upstreamTimeoutMs?: number | string;
+}
+
+const PRIORITY_NAMES: Record<string, number> = {
+  min: 1,
+  low: 2,
+  default: 3,
+  high: 4,
+  urgent: 5,
+  max: 5,
+};
+
+export function parseMinPriority(raw: unknown): number {
+  if (raw === undefined || raw === null || raw === '') {
+    return 0;
+  }
+  if (typeof raw === 'number') {
+    return Number.isInteger(raw) && raw >= 0 && raw <= 5 ? raw : 0;
+  }
+  const normalized = String(raw).trim().toLowerCase();
+  if (!normalized) {
+    return 0;
+  }
+  const named = PRIORITY_NAMES[normalized];
+  if (named !== undefined) {
+    return named;
+  }
+  if (/^[0-5]$/.test(normalized)) {
+    return Number(normalized);
+  }
+  return 0;
 }
 
 export function getRelayConfig(event?: H3Event): RelayConfig {
@@ -43,6 +75,9 @@ export function getRelayConfig(event?: H3Event): RelayConfig {
     : [];
   const rawTimeout = Number(rc?.upstreamTimeoutMs || process.env.NUXT_UPSTREAM_TIMEOUT_MS || process.env.AUDITARR_UPSTREAM_TIMEOUT_MS || 5000);
   const timeoutMs = Number.isFinite(rawTimeout) && rawTimeout > 0 ? rawTimeout : 5000;
+  const minPriority = parseMinPriority(
+    rc?.upstreamMinPriority || process.env.NUXT_UPSTREAM_MIN_PRIORITY || process.env.AUDITARR_UPSTREAM_MIN_PRIORITY,
+  );
 
   return {
     upstreamUrl,
@@ -50,6 +85,7 @@ export function getRelayConfig(event?: H3Event): RelayConfig {
     upstreamUser,
     upstreamPassword,
     upstreamTopics,
+    minPriority,
     timeoutMs,
   };
 }
@@ -59,6 +95,10 @@ export function shouldRelayTopic(topic: string, allowlist: string[]): boolean {
     return true;
   }
   return allowlist.includes(topic.trim().toLowerCase());
+}
+
+export function shouldRelayPriority(priority: number, minPriority: number): boolean {
+  return minPriority <= 0 || priority >= minPriority;
 }
 
 export function buildUpstreamRequest(
@@ -107,6 +147,10 @@ export async function relayToUpstreamNtfy(
   }
 
   if (!shouldRelayTopic(message.topic, config.upstreamTopics)) {
+    return { forwarded: false };
+  }
+
+  if (!shouldRelayPriority(message.priority, config.minPriority)) {
     return { forwarded: false };
   }
 

@@ -43,7 +43,7 @@
       <template #priority-cell="{ row }">
         <div class="flex justify-center">
           <span
-            :class="getPrioritySquareClass(row.original.priority)"
+            :class="[getPrioritySquareClass(row.original.priority), row.original.acknowledgedAt ? 'opacity-40' : '']"
             class="inline-block w-2 h-2"
             :title="getPriorityLabel(row.original.priority)"
           />
@@ -111,6 +111,13 @@
                 class="border border-default bg-elevated px-1 py-0.5 font-mono text-[10px] uppercase tracking-wider text-highlighted shrink-0"
               >
                 New
+              </span>
+              <span
+                v-if="row.original.acknowledgedAt"
+                class="border border-default px-1 py-0.5 font-mono text-[10px] uppercase tracking-wider text-dimmed shrink-0"
+                :title="`Acknowledged ${new Date(row.original.acknowledgedAt).toLocaleString()}`"
+              >
+                ACK
               </span>
             </div>
             <p v-if="row.original.title && row.original.message" class="text-xs text-muted mt-0.5 line-clamp-2 break-words">

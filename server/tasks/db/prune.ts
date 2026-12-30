@@ -1,5 +1,5 @@
 import { consola } from 'consola';
-import { pruneMessages } from '../utils/retention';
+import { pruneMessages } from '../../utils/retention';
 
 export default defineTask({
   meta: {

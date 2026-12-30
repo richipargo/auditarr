@@ -379,4 +379,21 @@ describe('MessageModal', () => {
     expect(emitted()['filter-topic']).toEqual([['sonarr']]);
     expect(emitted()['filter-tag']).toEqual([['tv']]);
   });
+
+  it('supports acknowledging and reopening alerts and displays ACK metadata', async () => {
+    const { emitted, unmount } = renderModal();
+    const ackBtn = await screen.findByRole('button', { name: 'Acknowledge' });
+    await fireEvent.click(ackBtn);
+    expect(emitted().acknowledge).toEqual([['123-abc', true]]);
+    unmount();
+
+    const ackedAt = new Date('2024-01-15T11:30:00Z').toISOString();
+    const { emitted: emittedAcked } = renderModal({ acknowledgedAt: ackedAt });
+    expect((await screen.findAllByText('ACK')).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText('Acknowledged')).length).toBeGreaterThan(0);
+
+    const unackBtn = await screen.findByRole('button', { name: 'Unacknowledge' });
+    await fireEvent.click(unackBtn);
+    expect(emittedAcked().acknowledge).toEqual([['123-abc', false]]);
+  });
 });

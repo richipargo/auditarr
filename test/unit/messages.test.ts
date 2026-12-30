@@ -17,6 +17,7 @@ describe('toMessageResponse', () => {
     metadata: null,
     event: 'message',
     createdAt: new Date('2024-01-15T10:00:00Z'),
+    acknowledgedAt: null,
   };
 
   it('transforms a database row into a MessageResponse', () => {
@@ -29,6 +30,13 @@ describe('toMessageResponse', () => {
     expect(result.priority).toBe(3);
     expect(result.event).toBe('message');
     expect(result.time).toBe(new Date('2024-01-15T10:00:00Z').toISOString());
+    expect(result.acknowledgedAt).toBeUndefined();
+  });
+
+  it('maps non-null acknowledgedAt to ISO string', () => {
+    const ackDate = new Date('2024-01-15T12:30:00Z');
+    const result = toMessageResponse({ ...mockRow, acknowledgedAt: ackDate });
+    expect(result.acknowledgedAt).toBe(ackDate.toISOString());
   });
 
   it('parses JSON string fields into arrays and objects', () => {
@@ -93,6 +101,7 @@ describe('toMessageResponseList', () => {
         metadata: null,
         event: 'message',
         createdAt: new Date('2024-01-15T10:00:00Z'),
+        acknowledgedAt: null,
       },
       {
         id: 2,
@@ -107,6 +116,7 @@ describe('toMessageResponseList', () => {
         metadata: null,
         event: 'message',
         createdAt: new Date('2024-01-15T09:00:00Z'),
+        acknowledgedAt: null,
       },
     ];
 
@@ -136,6 +146,7 @@ describe('toMessageResponseList', () => {
         metadata: null,
         event: 'message',
         createdAt: new Date('2024-01-15T10:00:00Z'),
+        acknowledgedAt: null,
       },
     ];
 

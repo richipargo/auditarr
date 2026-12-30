@@ -2,6 +2,7 @@ import type { MessageResponse } from '../schemas/message';
 
 export type LiveEvent =
   | { type: 'message'; data: MessageResponse }
+  | { type: 'updated'; data: { ids?: string[]; topic?: string; acknowledged?: boolean } }
   | { type: 'deleted'; data: { ids?: string[]; topic?: string; pruned?: number } };
 
 export type LiveEventListener = (event: LiveEvent) => void;

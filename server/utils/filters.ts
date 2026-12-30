@@ -1,4 +1,4 @@
-import { and, eq, gte, like, lte, or, sql, type SQL } from 'drizzle-orm';
+import { and, eq, gte, isNotNull, isNull, like, lte, or, sql, type SQL } from 'drizzle-orm';
 import { schema } from '@nuxthub/db';
 import { parseDateRangeBound } from './ntfy';
 
@@ -10,6 +10,7 @@ export interface MessageFilterInput {
   minPriority?: number;
   startDate?: string;
   endDate?: string;
+  acknowledged?: boolean;
 }
 
 export function buildMessageFilterConditions(filters: MessageFilterInput): SQL[] {
@@ -61,6 +62,13 @@ export function buildMessageFilterConditions(filters: MessageFilterInput): SQL[]
 
   if (filters.endDate) {
     conditions.push(lte(schema.messages.createdAt, parseDateRangeBound(filters.endDate, 'end')));
+  }
+
+  if (filters.acknowledged === true) {
+    conditions.push(isNotNull(schema.messages.acknowledgedAt));
+  }
+  else if (filters.acknowledged === false) {
+    conditions.push(isNull(schema.messages.acknowledgedAt));
   }
 
   return conditions;

@@ -45,7 +45,7 @@ describe('scripts/migrate.mjs', () => {
 
     const first = await runMigrations({ dbPath, migrationsDir });
     expect(first).toEqual({
-      applied: ['0000_green_aaron_stack', '0002_overconfident_meltdown'],
+      applied: ['0000_green_aaron_stack', '0002_curly_bloodstorm', '0002_overconfident_meltdown'],
       skipped: 0,
     });
 
@@ -54,6 +54,7 @@ describe('scripts/migrate.mjs', () => {
       const appliedRows = await client.execute('SELECT name FROM _hub_migrations ORDER BY id');
       expect(appliedRows.rows.map(r => r.name)).toEqual([
         '0000_green_aaron_stack',
+        '0002_curly_bloodstorm',
         '0002_overconfident_meltdown',
       ]);
 
@@ -62,10 +63,14 @@ describe('scripts/migrate.mjs', () => {
       );
       expect(tables.rows).toHaveLength(1);
 
+      const columns = await client.execute('PRAGMA table_info(messages)');
+      expect(columns.rows.map(r => r.name)).toContain('acknowledgedAt');
+
       const indexes = await client.execute(
         `SELECT name FROM sqlite_master WHERE type = 'index' AND name LIKE 'messages_%' ORDER BY name`,
       );
       expect(indexes.rows.map(r => r.name)).toEqual([
+        'messages_acknowledged_at_idx',
         'messages_created_at_idx',
         'messages_priority_idx',
         'messages_topic_idx',
@@ -76,6 +81,6 @@ describe('scripts/migrate.mjs', () => {
     }
 
     const second = await runMigrations({ dbPath, migrationsDir });
-    expect(second).toEqual({ applied: [], skipped: 2 });
+    expect(second).toEqual({ applied: [], skipped: 3 });
   });
 });

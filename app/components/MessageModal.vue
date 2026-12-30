@@ -22,6 +22,13 @@
         >
           {{ getPriorityLabel(message.priority) }}
         </UBadge>
+        <span
+          v-if="message.acknowledgedAt"
+          class="border border-default bg-muted/60 px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-wider text-muted"
+          :title="`Acknowledged ${new Date(message.acknowledgedAt).toLocaleString()}`"
+        >
+          ACK
+        </span>
       </span>
       <span class="block text-base sm:text-lg font-semibold text-highlighted leading-snug break-words">
         {{ message.title || 'Untitled Message' }}
@@ -179,6 +186,12 @@
             <dt class="font-mono text-[11px] uppercase tracking-[0.06em] text-dimmed">Sent</dt>
             <dd class="font-mono text-xs text-highlighted mt-0.5 tabular-nums">
               {{ new Date(message.time).toLocaleString() }}
+            </dd>
+          </div>
+          <div v-if="message.acknowledgedAt" class="min-w-0 sm:col-span-2">
+            <dt class="font-mono text-[11px] uppercase tracking-[0.06em] text-dimmed">Acknowledged</dt>
+            <dd class="font-mono text-xs text-highlighted mt-0.5 tabular-nums">
+              {{ new Date(message.acknowledgedAt).toLocaleString() }}
             </dd>
           </div>
         </dl>
@@ -604,15 +617,26 @@
         </div>
       </template>
       <template v-else>
-        <UButton
-          color="neutral"
-          variant="ghost"
-          size="sm"
-          :icon="copied ? 'i-heroicons-check' : 'i-heroicons-clipboard-document'"
-          @click="copyMessage"
-        >
-          {{ copied ? 'Copied' : 'Copy' }}
-        </UButton>
+        <div class="flex items-center gap-1">
+          <UButton
+            color="neutral"
+            variant="ghost"
+            size="sm"
+            :icon="copied ? 'i-heroicons-check' : 'i-heroicons-clipboard-document'"
+            @click="copyMessage"
+          >
+            {{ copied ? 'Copied' : 'Copy' }}
+          </UButton>
+          <UButton
+            color="neutral"
+            variant="ghost"
+            size="sm"
+            icon="i-heroicons-check-circle"
+            @click="emit('acknowledge', message.id, !message.acknowledgedAt)"
+          >
+            {{ message.acknowledgedAt ? 'Unacknowledge' : 'Acknowledge' }}
+          </UButton>
+        </div>
 
         <div v-if="hasPrevious || hasNext" class="flex items-center gap-1.5">
           <UButton
@@ -676,6 +700,7 @@ const props = withDefaults(defineProps<{
 const emit = defineEmits<{
   'update:modelValue': [value: boolean];
   delete: [id: string];
+  acknowledge: [id: string, acknowledged: boolean];
   previous: [];
   next: [];
   'filter-topic': [topic: string];

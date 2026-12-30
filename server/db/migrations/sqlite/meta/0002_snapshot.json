@@ -1,8 +1,8 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "4935697a-db15-4b84-bc41-eec7cbfbf866",
-  "prevId": "72eda91e-f8e6-4703-a43b-c17643472543",
+  "id": "fa40a397-b0ec-4efe-af3c-eda410d48f6b",
+  "prevId": "4935697a-db15-4b84-bc41-eec7cbfbf866",
   "tables": {
     "messages": {
       "name": "messages",
@@ -92,6 +92,13 @@
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
+        },
+        "acknowledgedAt": {
+          "name": "acknowledgedAt",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
         }
       },
       "indexes": {
@@ -113,6 +120,13 @@
           "name": "messages_priority_idx",
           "columns": [
             "priority"
+          ],
+          "isUnique": false
+        },
+        "messages_acknowledged_at_idx": {
+          "name": "messages_acknowledged_at_idx",
+          "columns": [
+            "acknowledgedAt"
           ],
           "isUnique": false
         }

@@ -16,7 +16,7 @@ function escapeCsvCell(value: string | number | undefined | null): string {
 }
 
 function toCsv(messages: MessageResponse[]): string {
-  const header = ['id', 'time', 'topic', 'priority', 'title', 'message', 'tags', 'click', 'icon', 'event', 'metadata'];
+  const header = ['id', 'time', 'topic', 'priority', 'title', 'message', 'tags', 'click', 'icon', 'event', 'acknowledgedAt', 'metadata'];
   const lines = [header.join(',')];
   for (const msg of messages) {
     lines.push([
@@ -30,6 +30,7 @@ function toCsv(messages: MessageResponse[]): string {
       escapeCsvCell(msg.click),
       escapeCsvCell(msg.icon),
       escapeCsvCell(msg.event),
+      escapeCsvCell(msg.acknowledgedAt),
       escapeCsvCell(msg.metadata ? JSON.stringify(msg.metadata) : ''),
     ].join(','));
   }

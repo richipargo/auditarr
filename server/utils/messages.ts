@@ -33,6 +33,7 @@ export function toMessageResponse(row: Message): MessageResponse {
     icon: row.icon ?? undefined,
     actions: parseJsonField<Action[]>(row.actions),
     event: row.event,
+    acknowledgedAt: row.acknowledgedAt ? new Date(row.acknowledgedAt).toISOString() : undefined,
     metadata: parseJsonField<RichMetadata>(row.metadata),
   };
 }

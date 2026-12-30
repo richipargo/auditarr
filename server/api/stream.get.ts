@@ -39,6 +39,9 @@ export default defineEventHandler(async (event: H3Event) => {
     if (filterTopic && liveEvent.type === 'deleted' && liveEvent.data.topic && liveEvent.data.topic !== filterTopic) {
       return;
     }
+    if (filterTopic && liveEvent.type === 'updated' && liveEvent.data.topic && liveEvent.data.topic !== filterTopic) {
+      return;
+    }
     void eventStream.push({
       event: liveEvent.type,
       data: JSON.stringify(liveEvent.data),

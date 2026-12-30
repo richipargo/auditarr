@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { resolve } from 'node:path';
@@ -19,10 +19,10 @@ vi.mock('@nuxthub/db', () => ({
   schema,
 }));
 
-const migrationFiles = [
-  'server/db/migrations/sqlite/0000_green_aaron_stack.sql',
-  'server/db/migrations/sqlite/0002_overconfident_meltdown.sql',
-];
+const migrationsDir = resolve(process.cwd(), 'server/db/migrations/sqlite');
+const migrationFiles = readdirSync(migrationsDir)
+  .filter(file => file.endsWith('.sql'))
+  .sort((a, b) => a.localeCompare(b));
 
 describe('API handlers integration', () => {
   let client: Client;
@@ -32,8 +32,8 @@ describe('API handlers integration', () => {
 
   beforeAll(async () => {
     client = createClient({ url: ':memory:' });
-    for (const relPath of migrationFiles) {
-      const sqlContent = readFileSync(resolve(process.cwd(), relPath), 'utf8')
+    for (const filename of migrationFiles) {
+      const sqlContent = readFileSync(resolve(migrationsDir, filename), 'utf8')
         .replaceAll('--> statement-breakpoint', '\n');
       await client.executeMultiple(sqlContent);
     }
@@ -45,6 +45,8 @@ describe('API handlers integration', () => {
       postTopic,
       getTopic,
       getMessages,
+      patchMessages,
+      patchMessageById,
       deleteMessages,
       deleteMessageById,
       getTopics,
@@ -61,6 +63,8 @@ describe('API handlers integration', () => {
       import('../../server/api/[topic].post').then(m => m.default),
       import('../../server/api/[topic].get').then(m => m.default),
       import('../../server/api/messages.get').then(m => m.default),
+      import('../../server/api/messages.patch').then(m => m.default),
+      import('../../server/api/messages/[id].patch').then(m => m.default),
       import('../../server/api/messages.delete').then(m => m.default),
       import('../../server/api/messages/[id].delete').then(m => m.default),
       import('../../server/api/topics.get').then(m => m.default),
@@ -80,6 +84,8 @@ describe('API handlers integration', () => {
     // Register static and nested routes before catch-all /:topic routes
     router.get('/api/health', getHealth);
     router.get('/api/messages', getMessages);
+    router.patch('/api/messages', patchMessages);
+    router.patch('/api/messages/:id', patchMessageById);
     router.delete('/api/messages', deleteMessages);
     router.delete('/api/messages/:id', deleteMessageById);
     router.get('/api/topics', getTopics);
@@ -107,6 +113,8 @@ describe('API handlers integration', () => {
     delete process.env.AUDITARR_BASIC_PASSWORD;
     delete process.env.AUDITARR_PROTECT_READS;
     delete process.env.AUDITARR_UPSTREAM_URL;
+    delete process.env.AUDITARR_UPSTREAM_MIN_PRIORITY;
+    delete process.env.NUXT_UPSTREAM_MIN_PRIORITY;
     delete process.env.APP_VERSION;
     await client.execute('DELETE FROM messages');
   });
@@ -677,6 +685,8 @@ describe('API handlers integration', () => {
       activeTopics: 0,
       highPriorityCount: 0,
       urgentCount: 0,
+      unacknowledgedHighPriorityCount: 0,
+      unacknowledgedUrgentCount: 0,
       last24hCount: 0,
     });
     expect(body.byPriority).toEqual([
@@ -759,6 +769,8 @@ describe('API handlers integration', () => {
       activeTopics: 2,
       highPriorityCount: 2,
       urgentCount: 1,
+      unacknowledgedHighPriorityCount: 2,
+      unacknowledgedUrgentCount: 1,
       last24hCount: 2,
     });
     expect(body7d.byTopic).toHaveLength(2);
@@ -820,5 +832,91 @@ describe('API handlers integration', () => {
       headers: { Authorization: 'Bearer secret-stats-token' },
     });
     expect(okRes.status).toBe(200);
+  });
+
+  it('acknowledges and reopens alerts, filters ?acknowledged=, updates stats, and broadcasts SSE updated', async () => {
+    const now = new Date();
+    const inserted = await holder.db.insert(schema.messages).values([
+      { topic: 'sonarr', message: 'Urgent error', title: 'Alert One', priority: 5, event: 'message', createdAt: now },
+      { topic: 'radarr', message: 'High warning', title: 'Alert Two', priority: 4, event: 'message', createdAt: now },
+      { topic: 'system', message: 'Normal info', title: 'Info Three', priority: 3, event: 'message', createdAt: now },
+    ]).returning({ id: schema.messages.id });
+
+    const id1 = String(inserted[0]!.id);
+    const id2 = String(inserted[1]!.id);
+
+    // Validation & 404
+    expect((await fetch(`${baseUrl}/api/messages/not-an-id`, { method: 'PATCH' })).status).toBe(400);
+    expect((await fetch(`${baseUrl}/api/messages/999999`, { method: 'PATCH' })).status).toBe(404);
+    expect((await fetch(`${baseUrl}/api/messages/${id1}`, { method: 'PATCH', body: '{bad' })).status).toBe(400);
+    expect((await fetch(`${baseUrl}/api/messages`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ acknowledged: true }),
+    })).status).toBe(400);
+
+    // Subscribe to SSE before PATCH
+    const controller = new AbortController();
+    const streamRes = await fetch(`${baseUrl}/api/stream`, { signal: controller.signal });
+    const reader = streamRes.body!.getReader();
+    const decoder = new TextDecoder();
+    await reader.read(); // connected
+
+    // Single acknowledge
+    const patchRes = await fetch(`${baseUrl}/api/messages/${id1}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ acknowledged: true }),
+    });
+    expect(patchRes.status).toBe(200);
+    const patched = await patchRes.json();
+    expect(patched.acknowledgedAt).toBeTruthy();
+
+    const sseChunk = await reader.read();
+    const sseText = decoder.decode(sseChunk.value);
+    expect(sseText).toContain('event: updated');
+    expect(sseText).toContain(`"${id1}"`);
+    controller.abort();
+    await reader.cancel().catch(() => {});
+
+    // Filter by acknowledged status
+    const unackPage = await (await fetch(`${baseUrl}/api/messages?acknowledged=false`)).json();
+    expect(unackPage.total).toBe(2);
+    const ackPage = await (await fetch(`${baseUrl}/api/messages?acknowledged=true`)).json();
+    expect(ackPage.total).toBe(1);
+    expect(ackPage.messages[0].id).toBe(id1);
+
+    // Stats excludes acknowledged alert from recentHighPriority and unacknowledged counts
+    const statsAfterOne = await (await fetch(`${baseUrl}/api/stats?range=7d`)).json();
+    expect(statsAfterOne.summary.highPriorityCount).toBe(2);
+    expect(statsAfterOne.summary.urgentCount).toBe(1);
+    expect(statsAfterOne.summary.unacknowledgedHighPriorityCount).toBe(1);
+    expect(statsAfterOne.summary.unacknowledgedUrgentCount).toBe(0);
+    expect(statsAfterOne.recentHighPriority.map((m: { id: string }) => m.id)).toEqual([id2]);
+
+    // Bulk acknowledge remaining high-priority alerts (state guard skips already-acked id1)
+    const bulkRes = await (await fetch(`${baseUrl}/api/messages`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ acknowledged: true, minPriority: 4 }),
+    })).json();
+    expect(bulkRes.updatedCount).toBe(1);
+
+    // Reopen id1 via unacknowledge
+    const reopenRes = await (await fetch(`${baseUrl}/api/messages/${id1}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ acknowledged: false }),
+    })).json();
+    expect(reopenRes.acknowledgedAt).toBeUndefined();
+
+    // Auth enforcement
+    process.env.AUDITARR_API_TOKEN = 'ack-secret';
+    expect((await fetch(`${baseUrl}/api/messages/${id1}`, { method: 'PATCH' })).status).toBe(401);
+    expect((await fetch(`${baseUrl}/api/messages`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ids: [Number(id1)], acknowledged: true }),
+    })).status).toBe(401);
   });
 });

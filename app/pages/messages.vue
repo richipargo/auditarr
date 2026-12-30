@@ -129,24 +129,45 @@
       </div>
 
       <div class="flex flex-wrap items-center justify-between gap-2 mt-3 pt-3 border-t border-default/60">
-        <!-- Quick date presets -->
-        <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Date range presets">
-          <span class="swiss-label mr-1">Range</span>
-          <div class="inline-flex items-center border border-default bg-default divide-x divide-default">
-            <button
-              v-for="preset in datePresets"
-              :key="preset.id"
-              type="button"
-              class="px-2 py-1 font-mono text-[11px] transition-colors cursor-pointer"
-              :class="activeDatePreset === preset.id
-                ? 'bg-inverted text-inverted font-medium'
-                : 'text-muted hover:text-highlighted hover:bg-muted'"
-              @click="applyDatePreset(preset.id)"
-            >
-              {{ preset.label }}
-            </button>
+        <!-- Quick date presets & acknowledgment filter -->
+        <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+          <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Date range presets">
+            <span class="swiss-label mr-1">Range</span>
+            <div class="inline-flex items-center border border-default bg-default divide-x divide-default">
+              <button
+                v-for="preset in datePresets"
+                :key="preset.id"
+                type="button"
+                class="px-2 py-1 font-mono text-[11px] transition-colors cursor-pointer"
+                :class="activeDatePreset === preset.id
+                  ? 'bg-inverted text-inverted font-medium'
+                  : 'text-muted hover:text-highlighted hover:bg-muted'"
+                @click="applyDatePreset(preset.id)"
+              >
+                {{ preset.label }}
+              </button>
+            </div>
           </div>
-          <span class="hidden md:inline-flex items-center gap-1 font-mono text-[11px] text-dimmed ml-2">
+
+          <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Acknowledgment filter">
+            <span class="swiss-label mr-1">Status</span>
+            <div class="inline-flex items-center border border-default bg-default divide-x divide-default">
+              <button
+                v-for="opt in statusOptions"
+                :key="opt.id"
+                type="button"
+                class="px-2 py-1 font-mono text-[11px] transition-colors cursor-pointer"
+                :class="filters.status === opt.id
+                  ? 'bg-inverted text-inverted font-medium'
+                  : 'text-muted hover:text-highlighted hover:bg-muted'"
+                @click="filters.status = opt.id"
+              >
+                {{ opt.label }}
+              </button>
+            </div>
+          </div>
+
+          <span class="hidden md:inline-flex items-center gap-1 font-mono text-[11px] text-dimmed">
             <kbd class="bg-default border border-default px-1">/</kbd> search
             <kbd class="bg-default border border-default px-1 ml-1">r</kbd> refresh
           </span>
@@ -367,6 +388,15 @@
                 Clear selection
               </UButton>
               <UButton
+                color="neutral"
+                variant="outline"
+                size="xs"
+                icon="i-heroicons-check"
+                @click="handleBulkAcknowledge"
+              >
+                Acknowledge
+              </UButton>
+              <UButton
                 color="error"
                 variant="soft"
                 size="xs"
@@ -419,6 +449,7 @@
       :position-label="modalPositionLabel"
       :now-ms="nowMs"
       @delete="handleDeleteMessage"
+      @acknowledge="handleAcknowledgeMessage"
       @previous="openPreviousMessage"
       @next="openNextMessage"
       @filter-topic="handleModalFilterTopic"
@@ -460,6 +491,8 @@ const {
   loadTopics,
   loadTags,
   refresh,
+  acknowledgeSingle,
+  acknowledgeBulk,
   removeMessage,
   clearMessages,
 } = useMessages();
@@ -482,14 +515,28 @@ function formatUtcDateDaysAgo(daysAgo: number): string {
   return date.toISOString().slice(0, 10);
 }
 
+function initialStatusFilter(): 'all' | 'unacknowledged' | 'acknowledged' {
+  const ack = queryString('acknowledged');
+  if (ack === 'false' || ack === '0') return 'unacknowledged';
+  if (ack === 'true' || ack === '1') return 'acknowledged';
+  return 'all';
+}
+
 const filters = ref({
   topic: queryString('topic') || 'all',
   priority: initialPriorityFilter(),
   tag: queryString('tag') || 'all',
+  status: initialStatusFilter(),
   search: queryString('search'),
   startDate: queryString('startDate'),
   endDate: queryString('endDate'),
 });
+
+const statusOptions = [
+  { id: 'all', label: 'All' },
+  { id: 'unacknowledged', label: 'Unack' },
+  { id: 'acknowledged', label: 'Ack' },
+] as const;
 
 const initialPage = Math.max(1, Number.parseInt(queryString('page') || '1', 10) || 1);
 offset.value = (initialPage - 1) * limit.value;
@@ -568,6 +615,7 @@ const hasActiveFilters = computed(() => Boolean(
   selectedTopic.value
   || filters.value.priority !== 'all'
   || filters.value.tag !== 'all'
+  || filters.value.status !== 'all'
   || filters.value.search
   || filters.value.startDate
   || filters.value.endDate,
@@ -668,6 +716,12 @@ const getFilterParams = (targetOffset = offset.value): Partial<MessageFilters> =
     params.priority = Number(filters.value.priority);
   }
   if (filters.value.search.trim()) params.search = filters.value.search.trim();
+  if (filters.value.status === 'unacknowledged') {
+    params.acknowledged = false;
+  }
+  else if (filters.value.status === 'acknowledged') {
+    params.acknowledged = true;
+  }
   if (filters.value.startDate) params.startDate = filters.value.startDate;
   if (filters.value.endDate) params.endDate = filters.value.endDate;
   return params;
@@ -684,6 +738,12 @@ const syncUrlQuery = (targetOffset = offset.value) => {
     query.priority = filters.value.priority;
   }
   if (filters.value.search.trim()) query.search = filters.value.search.trim();
+  if (filters.value.status === 'unacknowledged') {
+    query.acknowledged = 'false';
+  }
+  else if (filters.value.status === 'acknowledged') {
+    query.acknowledged = 'true';
+  }
   if (filters.value.startDate) query.startDate = filters.value.startDate;
   if (filters.value.endDate) query.endDate = filters.value.endDate;
   const page = Math.floor(targetOffset / limit.value) + 1;
@@ -717,6 +777,7 @@ const clearFilters = () => {
     topic: 'all',
     priority: 'all',
     tag: 'all',
+    status: 'all',
     search: '',
     startDate: '',
     endDate: '',
@@ -749,6 +810,54 @@ const handleDeleteMessage = async (id: string) => {
   catch (e) {
     toast.add({
       title: 'Failed to delete message',
+      description: e instanceof Error ? e.message : 'Request failed',
+      color: 'error',
+    });
+  }
+};
+
+const handleAcknowledgeMessage = async (id: string, acknowledged: boolean) => {
+  try {
+    const updated = await acknowledgeSingle(id, acknowledged, getFilterParams());
+    if (selectedMessage.value?.id === id) {
+      selectedMessage.value = updated;
+    }
+    toast.add({
+      title: acknowledged ? 'Alert acknowledged' : 'Alert reopened',
+      color: 'success',
+    });
+  }
+  catch (e) {
+    if (isUnauthorizedError(e)) {
+      openAuthModal();
+      return;
+    }
+    toast.add({
+      title: 'Failed to update message',
+      description: e instanceof Error ? e.message : 'Request failed',
+      color: 'error',
+    });
+  }
+};
+
+const handleBulkAcknowledge = async () => {
+  const idsToAck = [...selectedIds.value];
+  if (idsToAck.length === 0) return;
+  try {
+    const count = await acknowledgeBulk({ ids: idsToAck, acknowledged: true }, getFilterParams());
+    selectedIds.value = [];
+    toast.add({
+      title: `Acknowledged ${count} ${count === 1 ? 'message' : 'messages'}`,
+      color: 'success',
+    });
+  }
+  catch (e) {
+    if (isUnauthorizedError(e)) {
+      openAuthModal();
+      return;
+    }
+    toast.add({
+      title: 'Failed to acknowledge selected messages',
       description: e instanceof Error ? e.message : 'Request failed',
       color: 'error',
     });
@@ -876,6 +985,7 @@ const connectStream = () => {
     }
   });
   eventSource.addEventListener('message', handleIncomingSseMessage);
+  eventSource.addEventListener('updated', scheduleLiveRefresh);
   eventSource.addEventListener('deleted', scheduleLiveRefresh);
 };
 
@@ -915,7 +1025,7 @@ let searchDebounceTimer: ReturnType<typeof setTimeout> | undefined;
 let relativeTimeTimer: ReturnType<typeof setInterval> | undefined;
 
 watch(
-  () => [filters.value.topic, filters.value.priority, filters.value.tag, filters.value.startDate, filters.value.endDate],
+  () => [filters.value.topic, filters.value.priority, filters.value.tag, filters.value.status, filters.value.startDate, filters.value.endDate],
   () => {
     confirmingClearTopic.value = false;
     clearSelection();

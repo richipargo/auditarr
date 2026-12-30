@@ -51,6 +51,7 @@ export default defineNuxtConfig({
     upstreamUser: '',
     upstreamPassword: '',
     upstreamTopics: '',
+    upstreamMinPriority: 0,
     upstreamTimeoutMs: 5000,
     public: {
       appVersion: process.env.APP_VERSION || pkgVersion || 'dev',

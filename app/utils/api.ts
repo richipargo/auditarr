@@ -118,6 +118,7 @@ function buildFilterQuery(filters: Partial<MessageFilters> = {}): Record<string,
   if (filters.minPriority !== undefined) query.minPriority = filters.minPriority;
   if (filters.startDate) query.startDate = filters.startDate;
   if (filters.endDate) query.endDate = filters.endDate;
+  if (filters.acknowledged !== undefined) query.acknowledged = String(filters.acknowledged);
   if (filters.limit !== undefined) query.limit = filters.limit;
   if (filters.offset !== undefined) query.offset = filters.offset;
 
@@ -175,6 +176,41 @@ export async function fetchMessages(filters: Partial<MessageFilters> = {}): Prom
     headers: getAuthHeaders(),
   });
   return messagesPageSchema.parse(response);
+}
+
+/**
+ * Acknowledge or unacknowledge a single message by id
+ */
+export async function acknowledgeMessage(id: string, acknowledged = true): Promise<MessageResponse> {
+  const response = await $fetch(`/api/messages/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: { acknowledged },
+    headers: getAuthHeaders(),
+  });
+  return messageResponseSchema.parse(response);
+}
+
+/**
+ * Bulk acknowledge or unacknowledge messages by ids, topic, minPriority, or all
+ */
+export async function acknowledgeMessages(options: {
+  acknowledged?: boolean;
+  ids?: Array<string | number>;
+  topic?: string;
+  minPriority?: number;
+  all?: boolean;
+}): Promise<{ updatedCount: number }> {
+  return await $fetch<{ updatedCount: number }>('/api/messages', {
+    method: 'PATCH',
+    body: {
+      acknowledged: options.acknowledged ?? true,
+      ...(options.ids?.length ? { ids: options.ids } : {}),
+      ...(options.topic ? { topic: options.topic } : {}),
+      ...(options.minPriority !== undefined ? { minPriority: options.minPriority } : {}),
+      ...(options.all ? { all: true } : {}),
+    },
+    headers: getAuthHeaders(),
+  });
 }
 
 /**

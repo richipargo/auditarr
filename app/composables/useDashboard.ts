@@ -1,5 +1,7 @@
 import { ref } from 'vue';
 import {
+  acknowledgeMessage,
+  acknowledgeMessages,
   deleteMessage,
   fetchDashboardStats,
   type DashboardRange,
@@ -49,6 +51,18 @@ export function useDashboard(initialRange: DashboardRange = '7d') {
     await loadStats(range.value);
   }
 
+  async function acknowledgeAlert(id: string, acknowledged = true) {
+    const updated = await acknowledgeMessage(id, acknowledged);
+    await loadStats(range.value);
+    return updated;
+  }
+
+  async function acknowledgeAllAlerts(): Promise<number> {
+    const result = await acknowledgeMessages({ minPriority: 4, acknowledged: true });
+    await loadStats(range.value);
+    return result.updatedCount;
+  }
+
   return {
     stats,
     range,
@@ -57,5 +71,7 @@ export function useDashboard(initialRange: DashboardRange = '7d') {
     loadStats,
     setRange,
     removeMessage,
+    acknowledgeAlert,
+    acknowledgeAllAlerts,
   };
 }

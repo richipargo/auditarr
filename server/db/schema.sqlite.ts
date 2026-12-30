@@ -13,10 +13,12 @@ export const messages = sqliteTable('messages', {
   metadata: text('metadata'),
   event: text('event').default('message').notNull(),
   createdAt: integer({ mode: 'timestamp' }).notNull(),
+  acknowledgedAt: integer({ mode: 'timestamp' }),
 }, (table) => [
   index('messages_topic_idx').on(table.topic),
   index('messages_created_at_idx').on(table.createdAt),
   index('messages_priority_idx').on(table.priority),
+  index('messages_acknowledged_at_idx').on(table.acknowledgedAt),
 ]);
 
 export type Message = typeof messages.$inferSelect

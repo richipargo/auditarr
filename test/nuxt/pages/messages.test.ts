@@ -9,6 +9,8 @@ const apiMocks = vi.hoisted(() => ({
   fetchMessages: vi.fn(),
   fetchTopics: vi.fn(),
   fetchTags: vi.fn(),
+  acknowledgeMessage: vi.fn(),
+  acknowledgeMessages: vi.fn(),
   deleteMessage: vi.fn(),
   deleteMessages: vi.fn(),
 }));
@@ -133,6 +135,26 @@ describe('messages page', () => {
 
     await waitFor(() => {
       expect(apiMocks.deleteMessages).toHaveBeenCalledWith({ ids: ['1'] });
+    });
+  });
+
+  it('filters by unacknowledged status and bulk acknowledges selected messages', async () => {
+    apiMocks.acknowledgeMessages.mockResolvedValue({ updatedCount: 1 });
+    wrapper = await mountSuspended(MessagesPageView, { attachTo: document.body });
+
+    expect(await screen.findByText('Episode Imported')).toBeTruthy();
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Unack' }));
+    await waitFor(() => {
+      expect(apiMocks.fetchMessages).toHaveBeenCalledWith(expect.objectContaining({ acknowledged: false }));
+    });
+
+    const rowCheckbox = (await screen.findAllByLabelText('Select message'))[0]!;
+    await fireEvent.click(rowCheckbox);
+    await fireEvent.click(await screen.findByRole('button', { name: 'Acknowledge' }));
+
+    await waitFor(() => {
+      expect(apiMocks.acknowledgeMessages).toHaveBeenCalledWith({ acknowledged: true, ids: ['1'] });
     });
   });
 });

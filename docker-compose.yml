@@ -25,6 +25,7 @@ services:
       # Optional upstream ntfy relay
       # - AUDITARR_UPSTREAM_URL=https://ntfy.sh
       # - AUDITARR_UPSTREAM_TOKEN=
+      # - AUDITARR_UPSTREAM_MIN_PRIORITY=4
 
 # For production deployments, uncomment the volumes section below
 # and replace the bind mount above with:

@@ -8,6 +8,8 @@ import DashboardPage from '~/pages/index.vue';
 const apiMocks = vi.hoisted(() => ({
   fetchDashboardStats: vi.fn(),
   deleteMessage: vi.fn(),
+  acknowledgeMessage: vi.fn(),
+  acknowledgeMessages: vi.fn(),
   postMessage: vi.fn(),
 }));
 
@@ -32,6 +34,8 @@ function makeStats(overrides: Partial<DashboardStats> = {}): DashboardStats {
       activeTopics: 3,
       highPriorityCount: 3,
       urgentCount: 1,
+      unacknowledgedHighPriorityCount: 1,
+      unacknowledgedUrgentCount: 1,
       last24hCount: 5,
     },
     timelineGranularity: 'day',
@@ -96,6 +100,18 @@ describe('dashboard homepage', () => {
     vi.clearAllMocks();
     apiMocks.fetchDashboardStats.mockResolvedValue(makeStats());
     apiMocks.deleteMessage.mockResolvedValue({ deleted: true, id: '11' });
+    apiMocks.acknowledgeMessage.mockResolvedValue({
+      id: '10',
+      topic: 'sonarr',
+      title: 'Import Failed: Severance',
+      message: 'Disk full during import',
+      priority: 5,
+      tags: ['tv', 'error'],
+      event: 'message',
+      time: new Date('2026-12-30T12:00:00Z').toISOString(),
+      acknowledgedAt: new Date('2026-12-30T12:05:00Z').toISOString(),
+    });
+    apiMocks.acknowledgeMessages.mockResolvedValue({ updatedCount: 1 });
   });
 
   afterEach(() => {
@@ -176,6 +192,8 @@ describe('dashboard homepage', () => {
         activeTopics: 0,
         highPriorityCount: 0,
         urgentCount: 0,
+        unacknowledgedHighPriorityCount: 0,
+        unacknowledgedUrgentCount: 0,
         last24hCount: 0,
       },
       byTopic: [],
@@ -209,6 +227,8 @@ describe('dashboard homepage', () => {
         activeTopics: 0,
         highPriorityCount: 0,
         urgentCount: 0,
+        unacknowledgedHighPriorityCount: 0,
+        unacknowledgedUrgentCount: 0,
         last24hCount: 0,
       },
       byTopic: [],
@@ -240,5 +260,20 @@ describe('dashboard homepage', () => {
 
     expect(await screen.findByText('Event Activity')).toBeTruthy();
     errSpy.mockRestore();
+  });
+
+  it('acknowledges an individual alert and all alerts from Needs Attention', async () => {
+    wrapper = await mountSuspended(DashboardPage, { attachTo: document.body });
+    expect(await screen.findByText('Import Failed: Severance')).toBeTruthy();
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Acknowledge alert' }));
+    await waitFor(() => {
+      expect(apiMocks.acknowledgeMessage).toHaveBeenCalledWith('10', true);
+    });
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Acknowledge all alerts' }));
+    await waitFor(() => {
+      expect(apiMocks.acknowledgeMessages).toHaveBeenCalledWith({ minPriority: 4, acknowledged: true });
+    });
   });
 });

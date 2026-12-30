@@ -149,9 +149,11 @@ Shelfmark dispatches notifications via Apprise URLs under **Settings -> Notifica
 | `GET` | `/api/tags` | List all distinct tags |
 | `GET` | `/api/stats` | Get SQL-aggregated dashboard breakdown (`?range=24h\|7d\|30d\|all`) |
 | `GET` | `/api/messages` | Get filtered, paginated messages and SQL-aggregated stats |
+| `PATCH` | `/api/messages/{id}` | Acknowledge or reopen a single message (`{ "acknowledged": true\|false }`) |
+| `PATCH` | `/api/messages` | Bulk acknowledge/reopen by `ids`, `topic`, `minPriority`, or `all: true` |
 | `DELETE` | `/api/messages/{id}` | Delete a single message |
 | `DELETE` | `/api/messages` | Bulk delete by `?topic=`, `?olderThanDays=`, JSON `{ "ids": [...] }`, or `?all=true` |
-| `GET` | `/api/stream` | Live Server-Sent Events stream (`connected`, `message`, `deleted`, `ping`; optional `?topic=`) |
+| `GET` | `/api/stream` | Live Server-Sent Events stream (`connected`, `message`, `updated`, `deleted`, `ping`; optional `?topic=`) |
 | `GET` | `/api/export` | Export filtered messages as `format=json` or `format=csv` (up to `10000` rows) |
 | `GET` | `/api/health` | Always-public health and SQLite readiness check (`200` / `503`) |
 
@@ -163,6 +165,7 @@ Shelfmark dispatches notifications via Apprise URLs under **Settings -> Notifica
 - `tag` - Case-insensitive exact tag match (via SQLite `json_each`)
 - `search` - Search in message content, topic, title, and tags
 - `startDate` / `endDate` - Inclusive ISO date/datetime bounds (date-only `YYYY-MM-DD` expands to full UTC day)
+- `acknowledged` - Filter by acknowledgment state (`true` or `false`)
 - `limit` (`1`-`500`, default `50`) and `offset` (`>= 0`, default `0`)
 
 Response shape:

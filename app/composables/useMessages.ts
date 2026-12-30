@@ -1,5 +1,7 @@
 import { ref, computed } from 'vue';
 import {
+  acknowledgeMessage,
+  acknowledgeMessages,
   deleteMessage,
   deleteMessages,
   fetchMessages,
@@ -110,6 +112,31 @@ export function useMessages(defaultLimit = 50) {
   }
 
   /**
+   * Acknowledge or unacknowledge a single message and refresh state
+   */
+  async function acknowledgeSingle(
+    id: string,
+    acknowledged: boolean,
+    filters: Partial<MessageFilters> = {},
+  ): Promise<MessageResponse> {
+    const updated = await acknowledgeMessage(id, acknowledged);
+    await refresh(filters);
+    return updated;
+  }
+
+  /**
+   * Bulk acknowledge or unacknowledge messages and refresh state
+   */
+  async function acknowledgeBulk(
+    options: { acknowledged?: boolean; ids?: Array<string | number>; topic?: string; minPriority?: number; all?: boolean },
+    filters: Partial<MessageFilters> = {},
+  ): Promise<number> {
+    const result = await acknowledgeMessages(options);
+    await refresh(filters);
+    return result.updatedCount;
+  }
+
+  /**
    * Delete a single message and refresh state
    */
   async function removeMessage(id: string, filters: Partial<MessageFilters> = {}) {
@@ -150,6 +177,8 @@ export function useMessages(defaultLimit = 50) {
     loadTopics,
     loadTags,
     refresh,
+    acknowledgeSingle,
+    acknowledgeBulk,
     removeMessage,
     clearMessages,
   };
