@@ -184,6 +184,7 @@ export const deleteMessagesBodySchema = z.object({
 export const healthResponseSchema = z.object({
   status: z.enum(['ok', 'error']),
   database: z.enum(['connected', 'disconnected']),
+  version: z.string().optional(),
   messageCount: z.number().int().min(0).optional(),
   uptimeSeconds: z.number().min(0),
   timestamp: z.string(),

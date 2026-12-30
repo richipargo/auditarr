@@ -104,6 +104,7 @@ describe('API handlers integration', () => {
     delete process.env.AUDITARR_BASIC_PASSWORD;
     delete process.env.AUDITARR_PROTECT_READS;
     delete process.env.AUDITARR_UPSTREAM_URL;
+    delete process.env.APP_VERSION;
     await client.execute('DELETE FROM messages');
   });
 
@@ -545,10 +546,12 @@ describe('API handlers integration', () => {
     expect(tagsRes.status).toBe(200);
     expect(await tagsRes.json()).toEqual(['download', 'iptv', 'stream', 'system', 'tv']);
 
-    // Health endpoint reports messageCount
+    // Health endpoint reports messageCount and version when APP_VERSION is set
+    process.env.APP_VERSION = '0.1.0';
     const health = await (await fetch(`${baseUrl}/api/health`)).json();
     expect(health.status).toBe('ok');
     expect(health.database).toBe('connected');
+    expect(health.version).toBe('0.1.0');
     expect(health.messageCount).toBe(3);
 
     // JSON export

@@ -9,6 +9,13 @@ on:
   pull_request:
     branches:
       - main
+  workflow_call:
+    inputs:
+      release_tag:
+        description: 'Release tag (e.g. v0.1.0) to check out and embed in the Docker image'
+        required: false
+        type: string
+        default: ''
 
 env:
   REGISTRY: ghcr.io
@@ -18,6 +25,11 @@ jobs:
   build-and-publish:
     name: Build and Publish Docker Image
     runs-on: ubuntu-latest
+    if: >-
+      github.event_name == 'workflow_call' ||
+      github.event_name != 'push' ||
+      github.ref_type == 'tag' ||
+      !startsWith(github.event.head_commit.message, 'chore(main): release')
     permissions:
       contents: read
       packages: write
@@ -25,6 +37,65 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.release_tag }}
+
+      - name: Resolve version
+        id: version
+        env:
+          INPUT_RELEASE_TAG: ${{ inputs.release_tag }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          COMMIT="$(git rev-parse HEAD)"
+          SHORT_SHA="$(git rev-parse --short HEAD)"
+
+          TAG=""
+          if [ -n "$INPUT_RELEASE_TAG" ]; then
+            TAG="$INPUT_RELEASE_TAG"
+          elif [ "$REF_TYPE" = "tag" ]; then
+            TAG="$REF_NAME"
+          fi
+
+          IS_RELEASE="false"
+          IS_STABLE_RELEASE="false"
+          TAG_VERSION=""
+          TAG_MINOR=""
+          TAG_MAJOR=""
+
+          if [ -n "$TAG" ]; then
+            VERSION="${TAG#v}"
+            IS_RELEASE="true"
+            TAG_VERSION="$VERSION"
+            if [[ "$VERSION" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)(-.+)?$ ]]; then
+              MAJOR="${BASH_REMATCH[1]}"
+              MINOR="${BASH_REMATCH[2]}"
+              PRERELEASE="${BASH_REMATCH[4]:-}"
+              if [ -z "$PRERELEASE" ]; then
+                IS_STABLE_RELEASE="true"
+                TAG_MINOR="${MAJOR}.${MINOR}"
+                if [ "$MAJOR" -ge 1 ]; then
+                  TAG_MAJOR="${MAJOR}"
+                fi
+              fi
+            fi
+          else
+            PKG_VER="$(node -p "require('./package.json').version || '0.0.0'")"
+            VERSION="${PKG_VER}-${SHORT_SHA}"
+          fi
+
+          {
+            echo "version=${VERSION}"
+            echo "commit=${COMMIT}"
+            echo "is_release=${IS_RELEASE}"
+            echo "is_stable_release=${IS_STABLE_RELEASE}"
+            echo "tag_version=${TAG_VERSION}"
+            echo "tag_minor=${TAG_MINOR}"
+            echo "tag_major=${TAG_MAJOR}"
+          } >> "$GITHUB_OUTPUT"
+
+          echo "Resolved version=${VERSION} commit=${COMMIT} is_release=${IS_RELEASE} is_stable_release=${IS_STABLE_RELEASE}"
 
       - name: Set up QEMU
         uses: docker/setup-qemu-action@v4
@@ -46,12 +117,18 @@ jobs:
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
           tags: |
-            type=ref,event=branch
+            type=ref,event=branch,enable=${{ steps.version.outputs.is_release != 'true' }}
             type=ref,event=pr
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
-            type=semver,pattern={{major}}
-            type=raw,value=latest,enable={{is_default_branch}}
+            type=sha,prefix=sha-
+            type=raw,value=${{ steps.version.outputs.tag_version }},enable=${{ steps.version.outputs.tag_version != '' }}
+            type=raw,value=${{ steps.version.outputs.tag_minor }},enable=${{ steps.version.outputs.tag_minor != '' }}
+            type=raw,value=${{ steps.version.outputs.tag_major }},enable=${{ steps.version.outputs.tag_major != '' }}
+            type=raw,value=latest,enable=${{ steps.version.outputs.is_stable_release == 'true' }}
+          labels: |
+            org.opencontainers.image.title=AuditArr
+            org.opencontainers.image.description=Persistent notification audit trail for homelab apps
+            org.opencontainers.image.version=${{ steps.version.outputs.version }}
+            org.opencontainers.image.revision=${{ steps.version.outputs.commit }}
 
       - name: Build and push Docker image
         uses: docker/build-push-action@v7
@@ -61,5 +138,8 @@ jobs:
           push: ${{ github.event_name != 'pull_request' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            APP_VERSION=${{ steps.version.outputs.version }}
+            APP_COMMIT=${{ steps.version.outputs.commit }}
           cache-from: type=gha
           cache-to: type=gha,mode=max

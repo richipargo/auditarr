@@ -5,6 +5,7 @@
 ---
 
 [![CI](https://github.com/richipargo/auditarr/actions/workflows/ci.yml/badge.svg)](https://github.com/richipargo/auditarr/actions/workflows/ci.yml)
+[![Release](https://github.com/richipargo/auditarr/actions/workflows/release.yml/badge.svg)](https://github.com/richipargo/auditarr/actions/workflows/release.yml)
 [![Docker Build & Publish](https://github.com/richipargo/auditarr/actions/workflows/docker.yml/badge.svg)](https://github.com/richipargo/auditarr/actions/workflows/docker.yml)
 [![GitHub Container Registry](https://img.shields.io/badge/ghcr-available-blue)](https://github.com/richipargo/auditarr/pkgs/container/auditarr)
 
@@ -56,6 +57,21 @@ docker run -d \
   -v $(pwd)/data:/app/data \
   ghcr.io/richipargo/auditarr:latest
 ```
+
+### Releases & Versioning
+
+AuditArr uses [release-please](https://github.com/googleapis/release-please) (`.github/workflows/release.yml`, `release-please-config.json`, `.release-please-manifest.json`) with Conventional Commits, starting at `0.1.0`:
+
+1. Commits pushed to `main` automatically open/update a **Release PR** that bumps `package.json`, `package-lock.json`, `.release-please-manifest.json`, and `CHANGELOG.md`.
+2. Merging the Release PR creates the `vX.Y.Z` Git tag and GitHub Release, then invokes `.github/workflows/docker.yml` directly to publish the multi-arch GHCR image.
+3. GitHub repository setting required: **Settings -> Actions -> General -> Workflow permissions -> Allow GitHub Actions to create and approve pull requests**.
+
+Image tags published to `ghcr.io/richipargo/auditarr`:
+
+- `:X.Y.Z`, `:X.Y`, `:X` (for `X >= 1`), and `:latest` for stable releases
+- `:main` and `:sha-<short>` for pushes to `main`
+
+The release version and commit SHA are embedded into each Docker image via `APP_VERSION` / `APP_COMMIT` build arguments, OCI labels (`org.opencontainers.image.version`, `org.opencontainers.image.revision`), `GET /api/health` (`version`), and the UI footer.
 
 ---
 

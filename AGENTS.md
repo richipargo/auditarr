@@ -30,6 +30,8 @@ Note: set `NUXT_TELEMETRY_DISABLED=1` in non-interactive shells if `nuxt prepare
 ## Docker Deployment
 
 - `Dockerfile` uses a multi-stage build (`node:26-bookworm` `builder` and `target-output` on `$BUILDPLATFORM`, `node:26-bookworm-slim` `runner`) with `WORKDIR /app` and no root `node_modules` in the runner stage.
+- `Dockerfile` accepts `APP_VERSION` and `APP_COMMIT` build args (baking them into Nuxt `runtimeConfig.public`, OCI image labels, and runner env vars — never set an empty `NUXT_PUBLIC_APP_VERSION`).
+- Releases are automated with `release-please` (`.github/workflows/release.yml`, `release-please-config.json`, `.release-please-manifest.json`) starting from `0.1.0`; merging a Release PR tags `vX.Y.Z`, creates a GitHub Release, and calls `.github/workflows/docker.yml` via `workflow_call` with `release_tag`.
 - Cross-builds avoid QEMU emulation of Vite/Rolldown by building once on `$BUILDPLATFORM` and swapping only `@libsql/linux-<arch>-gnu` in `target-output` when `TARGETARCH != BUILDARCH`.
 - NuxtHub resolves `hub: { db: 'sqlite', dir: 'data' }` to `<rootDir>/data/db/sqlite.db` (`/app/data/db/sqlite.db` in Docker).
 - `docker-compose.yml` mounts `./data:/app/data` and `entrypoint.sh` creates/chowns `/app/data/db`, runs `gosu node node /app/scripts/migrate.mjs` (`_hub_migrations`-compatible, using bundled `.output/server/node_modules/@libsql/client`), then execs `gosu node node .output/server/index.mjs`.
@@ -75,7 +77,7 @@ All handlers import H3 helpers explicitly from `'h3'` for direct Node-environmen
 - `DELETE /api/messages/[id]` & `DELETE /api/messages`: single and bulk delete (auth-protected when configured).
 - `GET /api/stream`: SSE live stream (`connected`, `message`, `deleted`, `ping`; optional `?topic=`).
 - `GET /api/export`: filtered JSON or RFC 4180 CSV download.
-- `GET /api/health`: always-public DB connectivity and message count check.
+- `GET /api/health`: always-public DB connectivity, message count, and `version` check.
 
 ### Frontend (`app/`)
 

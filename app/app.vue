@@ -57,6 +57,14 @@
         <NuxtPage />
       </UMain>
 
+      <footer class="border-t border-default py-4">
+        <UContainer class="flex items-center justify-center text-xs text-dimmed">
+          <span :title="appCommit ? `Commit ${appCommit}` : undefined">
+            AuditArr &middot; v{{ appVersion }}
+          </span>
+        </UContainer>
+      </footer>
+
       <AuthTokenModal />
     </div>
   </UApp>
@@ -66,4 +74,7 @@
 const route = useRoute();
 const isMessagesRoute = computed(() => route.path.startsWith('/messages'));
 const { hasToken, openAuthModal } = useApiToken();
+const runtimeConfig = useRuntimeConfig();
+const appVersion = computed(() => runtimeConfig.public.appVersion || 'dev');
+const appCommit = computed(() => runtimeConfig.public.appCommit || '');
 </script>

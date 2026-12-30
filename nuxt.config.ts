@@ -1,5 +1,8 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { topicIcons } from './app/utils/topicIcons';
+
+const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version?: string };
+const pkgVersion = pkg.version?.trim() || 'dev';
 
 const isProd = process.env.NODE_ENV === 'production';
 const hasPackage = (pkg: string) =>
@@ -49,6 +52,10 @@ export default defineNuxtConfig({
     upstreamPassword: '',
     upstreamTopics: '',
     upstreamTimeoutMs: 5000,
+    public: {
+      appVersion: process.env.APP_VERSION || pkgVersion || 'dev',
+      appCommit: process.env.APP_COMMIT || '',
+    },
   },
   icon: {
     collections: ['heroicons', 'lucide', 'simple-icons'],
