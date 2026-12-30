@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.3.0](https://github.com/richipargo/auditarr/compare/v1.2.0...v1.3.0) (2026-12-30)
+
+
+### Features
+
+* add alert acknowledgment triage, upstream relay min priority, and fix db:prune task path ([57791be](https://github.com/richipargo/auditarr/commit/57791beff29e09ef5043c83f1c05a3c1a4369a9e))
+
 ## [1.2.0](https://github.com/richipargo/auditarr/compare/v1.1.0...v1.2.0) (2026-12-30)
 
 
