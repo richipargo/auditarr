@@ -101,4 +101,38 @@ describe('messages page', () => {
       expect(apiMocks.fetchMessages).toHaveBeenCalledWith(expect.objectContaining({ search: 'Sheldon' }));
     }, { timeout: 1500 });
   });
+
+  it('supports clickable stat filters, date presets, and bulk delete selection', async () => {
+    apiMocks.deleteMessages.mockResolvedValue({ deletedCount: 1 });
+    wrapper = await mountSuspended(MessagesPageView, { attachTo: document.body });
+
+    expect(await screen.findByText('Episode Imported')).toBeTruthy();
+
+    // Clicking high priority stat card toggles minPriority: 4
+    const highPrioBtn = screen.getByRole('button', { name: /high priority/i });
+    await fireEvent.click(highPrioBtn);
+    await waitFor(() => {
+      expect(apiMocks.fetchMessages).toHaveBeenCalledWith(expect.objectContaining({ minPriority: 4 }));
+    });
+
+    // Clicking 24h preset sets startDate
+    const preset24h = screen.getByRole('button', { name: '24h' });
+    await fireEvent.click(preset24h);
+    const expectedStart = new Date(Date.now() - 86400_000).toISOString().slice(0, 10);
+    await waitFor(() => {
+      expect(apiMocks.fetchMessages).toHaveBeenCalledWith(expect.objectContaining({ startDate: expectedStart }));
+    });
+
+    // Select a row checkbox and bulk delete with two-step confirmation
+    const rowCheckbox = (await screen.findAllByLabelText('Select message'))[0]!;
+    await fireEvent.click(rowCheckbox);
+    expect(await screen.findByText('1 selected')).toBeTruthy();
+
+    await fireEvent.click(await screen.findByRole('button', { name: 'Delete selected' }));
+    await fireEvent.click(await screen.findByRole('button', { name: 'Confirm delete' }));
+
+    await waitFor(() => {
+      expect(apiMocks.deleteMessages).toHaveBeenCalledWith({ ids: ['1'] });
+    });
+  });
 });

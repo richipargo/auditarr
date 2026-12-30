@@ -6,13 +6,20 @@
           :name="getTopicIcon(message.topic)"
           class="w-5 h-5 text-dimmed flex-shrink-0"
         />
-        <UBadge
-          :color="getTopicColor(message.topic)"
-          variant="soft"
-          size="sm"
+        <button
+          type="button"
+          class="inline-flex cursor-pointer hover:opacity-80 transition-opacity"
+          :title="`Filter by topic: ${message.topic}`"
+          @click="emit('filter-topic', message.topic)"
         >
-          {{ message.topic }}
-        </UBadge>
+          <UBadge
+            :color="getTopicColor(message.topic)"
+            variant="soft"
+            size="sm"
+          >
+            {{ message.topic }}
+          </UBadge>
+        </button>
         <UBadge
           v-if="message.priority !== 3"
           :color="getPriorityBadgeColor(message.priority)"
@@ -22,13 +29,13 @@
           {{ getPriorityLabel(message.priority) }}
         </UBadge>
       </span>
-      <span class="block text-lg font-semibold text-highlighted leading-snug break-words">
+      <span class="block text-base sm:text-lg font-semibold text-highlighted leading-snug break-words">
         {{ message.title || 'Untitled Message' }}
       </span>
     </template>
 
     <template #description>
-      {{ formatDate(message.time) }}
+      {{ formatRelativeTime(message.time, nowMs) }}
     </template>
 
     <template #close>
@@ -42,21 +49,59 @@
     </template>
 
     <template #body>
-      <!-- Message body -->
-      <div class="rounded-md bg-elevated/60 ring ring-default/60 p-4">
+      <!-- Poster hero layout when poster metadata is present -->
+      <div v-if="heroPoster" class="grid grid-cols-[5rem_1fr] sm:grid-cols-[8rem_1fr] gap-3 sm:gap-4 items-start">
+        <a
+          :href="heroPoster"
+          target="_blank"
+          rel="noopener noreferrer"
+          :class="heroChips.length > 0 ? 'sm:row-span-2' : ''"
+          class="block rounded-lg border border-default overflow-hidden transition-all hover:ring-2 hover:ring-primary/50"
+        >
+          <img
+            :src="heroPoster"
+            :alt="message.title || 'Notification poster'"
+            loading="lazy"
+            class="w-20 sm:w-32 aspect-[2/3] object-cover"
+            @error="handleImageError(heroPoster)"
+          >
+        </a>
+        <div v-if="heroChips.length > 0" class="min-w-0 flex flex-wrap gap-1.5 self-start">
+          <UBadge
+            v-for="chip in heroChips"
+            :key="chip"
+            color="neutral"
+            variant="subtle"
+            size="sm"
+          >
+            {{ chip }}
+          </UBadge>
+        </div>
+        <div
+          :class="heroChips.length > 0 ? 'col-span-2 sm:col-span-1 sm:col-start-2' : 'col-span-1'"
+          class="min-w-0 rounded-md bg-elevated/60 ring ring-default/60 p-3.5 sm:p-4"
+        >
+          <p class="text-sm leading-relaxed text-default whitespace-pre-wrap break-words">
+            {{ message.message }}
+          </p>
+        </div>
+      </div>
+
+      <!-- Standard message body -->
+      <div v-else class="rounded-md bg-elevated/60 ring ring-default/60 p-4">
         <p class="text-sm leading-relaxed text-default whitespace-pre-wrap break-words">
           {{ message.message }}
         </p>
       </div>
 
-      <!-- Images -->
-      <div v-if="extractedImages.length > 0" class="border-t border-default pt-4">
+      <!-- Images (excluding hero poster) -->
+      <div v-if="galleryImages.length > 0" class="border-t border-default pt-4">
         <h4 class="text-xs font-semibold text-dimmed uppercase tracking-wider mb-3">
           Images
         </h4>
         <div class="flex flex-wrap gap-3">
           <a
-            v-for="img in extractedImages"
+            v-for="img in galleryImages"
             :key="img"
             :href="img"
             target="_blank"
@@ -67,7 +112,7 @@
               :src="img"
               :alt="message.title || 'Notification image'"
               loading="lazy"
-              class="max-w-48 max-h-48 object-contain"
+              class="max-w-full sm:max-w-48 max-h-48 object-contain"
               @error="handleImageError(img)"
             >
           </a>
@@ -95,21 +140,28 @@
         </div>
       </div>
 
-      <!-- Tags -->
+      <!-- Tags (clickable to filter) -->
       <div v-if="message.tags?.length" class="border-t border-default pt-4">
         <h4 class="text-xs font-semibold text-dimmed uppercase tracking-wider mb-3">
           Tags
         </h4>
         <div class="flex flex-wrap gap-1.5">
-          <UBadge
+          <button
             v-for="tag in message.tags"
             :key="tag"
-            color="neutral"
-            variant="subtle"
-            size="sm"
+            type="button"
+            class="inline-flex cursor-pointer hover:opacity-80 transition-opacity"
+            :title="`Filter by tag: ${tag}`"
+            @click="emit('filter-tag', tag)"
           >
-            {{ tag }}
-          </UBadge>
+            <UBadge
+              color="neutral"
+              variant="subtle"
+              size="sm"
+            >
+              {{ tag }}
+            </UBadge>
+          </button>
         </div>
       </div>
 
@@ -544,8 +596,8 @@
 
     <template #footer>
       <template v-if="confirmingDelete">
-        <span class="text-sm text-muted mr-auto">Delete this message permanently?</span>
-        <div class="flex items-center gap-2">
+        <span class="text-sm text-muted w-full sm:w-auto sm:mr-auto">Delete this message permanently?</span>
+        <div class="flex items-center justify-end gap-2 w-full sm:w-auto">
           <UButton
             color="neutral"
             variant="ghost"
@@ -575,6 +627,31 @@
         >
           {{ copied ? 'Copied' : 'Copy' }}
         </UButton>
+
+        <div v-if="hasPrevious || hasNext" class="flex items-center gap-1.5">
+          <UButton
+            color="neutral"
+            variant="outline"
+            size="xs"
+            icon="i-heroicons-chevron-left"
+            aria-label="Previous message"
+            :disabled="!hasPrevious"
+            @click="emit('previous')"
+          />
+          <span v-if="positionLabel" class="text-xs text-muted font-mono px-1">
+            {{ positionLabel }}
+          </span>
+          <UButton
+            color="neutral"
+            variant="outline"
+            size="xs"
+            icon="i-heroicons-chevron-right"
+            aria-label="Next message"
+            :disabled="!hasNext"
+            @click="emit('next')"
+          />
+        </div>
+
         <UButton
           color="error"
           variant="ghost"
@@ -591,18 +668,32 @@
 
 <script setup lang="ts">
 import type { Action, MessageResponse, RichMetadata } from '~/utils/api';
+import { formatRelativeTime } from '~/utils/formatTime';
 import { getTopicIcon, getTopicColor } from '~/utils/topicIcons';
 
 defineOptions({ inheritAttrs: false });
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   message: MessageResponse;
   modelValue: boolean;
-}>();
+  hasPrevious?: boolean;
+  hasNext?: boolean;
+  positionLabel?: string;
+  nowMs?: number;
+}>(), {
+  hasPrevious: false,
+  hasNext: false,
+  positionLabel: undefined,
+  nowMs: undefined,
+});
 
 const emit = defineEmits<{
   'update:modelValue': [value: boolean];
   delete: [id: string];
+  previous: [];
+  next: [];
+  'filter-topic': [topic: string];
+  'filter-tag': [tag: string];
 }>();
 
 const toast = useToast();
@@ -637,6 +728,32 @@ const clearCopiedRawJsonState = () => {
   copiedRawJson.value = false;
 };
 
+const handleKeydown = (event: KeyboardEvent) => {
+  if (!props.modelValue) return;
+  if (event.metaKey || event.ctrlKey || event.altKey) return;
+  const target = event.target as HTMLElement | null;
+  if (target) {
+    const tag = target.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable) {
+      return;
+    }
+  }
+  if ((event.key === 'ArrowLeft' || event.key === 'k') && props.hasPrevious) {
+    event.preventDefault();
+    emit('previous');
+  }
+  else if ((event.key === 'ArrowRight' || event.key === 'j') && props.hasNext) {
+    event.preventDefault();
+    emit('next');
+  }
+};
+
+onMounted(() => {
+  if (typeof window !== 'undefined') {
+    window.addEventListener('keydown', handleKeydown);
+  }
+});
+
 watch(() => props.message.id, () => {
   failedImages.value = new Set();
   runningActionIndex.value = null;
@@ -658,16 +775,19 @@ watch(() => props.modelValue, (open) => {
 onUnmounted(() => {
   clearCopiedState();
   clearCopiedRawJsonState();
+  if (typeof window !== 'undefined') {
+    window.removeEventListener('keydown', handleKeydown);
+  }
 });
 
 const modalUi = computed(() => ({
-  content: 'max-w-2xl',
-  header: ['shrink-0 relative items-start gap-3 p-4 sm:px-6 border-t-2', getPriorityBorderClass(props.message.priority)].join(' '),
+  content: 'max-w-2xl w-[calc(100vw-1rem)] sm:w-[calc(100vw-2rem)]',
+  header: ['shrink-0 relative items-start gap-3 p-3.5 sm:px-6 sm:py-4 border-t-2', getPriorityBorderClass(props.message.priority)].join(' '),
   wrapper: 'min-w-0 flex-1 pr-9',
   title: 'text-base font-semibold text-highlighted',
   description: 'mt-1 text-sm text-muted',
-  body: 'flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 sm:p-6 space-y-5',
-  footer: 'shrink-0 flex flex-wrap items-center justify-between gap-2 p-4 sm:px-6 bg-elevated/40',
+  body: 'flex-1 min-h-0 overflow-y-auto overscroll-contain p-3.5 sm:p-6 space-y-4 sm:space-y-5',
+  footer: 'shrink-0 flex flex-wrap items-center justify-between gap-2 p-3 sm:px-6 sm:py-4 bg-elevated/40',
 }));
 
 const copyMessage = async () => {
@@ -802,6 +922,31 @@ const formattedPublishDate = computed(() => {
   return Number.isNaN(date.getTime()) ? raw : date.toLocaleString();
 });
 
+const heroPoster = computed(() => {
+  const metadata = props.message.metadata;
+  if (!metadata) return '';
+  const candidates = [metadata.poster, metadata.posterUrl];
+  for (const url of candidates) {
+    if (url && !failedImages.value.has(url)) {
+      return url;
+    }
+  }
+  return '';
+});
+
+const heroChips = computed(() => {
+  const m = props.message.metadata;
+  if (!m) return [];
+  const chips: string[] = [];
+  if (m.movieYear) chips.push(m.movieYear);
+  else if (formattedEpisodeNumber.value) chips.push(formattedEpisodeNumber.value);
+  if (m.quality) chips.push(m.quality);
+  if (m.size) chips.push(m.size);
+  if (m.releaseGroup) chips.push(m.releaseGroup);
+  if (m.indexer) chips.push(m.indexer);
+  return chips;
+});
+
 // Extract images from message content and metadata
 const extractedImages = computed(() => {
   const images: string[] = [];
@@ -837,6 +982,11 @@ const extractedImages = computed(() => {
   return images
     .filter(url => !failedImages.value.has(url))
     .slice(0, 10);
+});
+
+const galleryImages = computed(() => {
+  if (!heroPoster.value) return extractedImages.value;
+  return extractedImages.value.filter(url => url !== heroPoster.value);
 });
 
 // Extract external links from metadata (IMDb, TMDb, TVDb, Trakt)
@@ -916,27 +1066,6 @@ const runHttpAction = async (action: Action, idx: number) => {
   finally {
     runningActionIndex.value = null;
   }
-};
-
-const formatDate = (dateString: string) => {
-  const date = new Date(dateString);
-  const now = new Date();
-  const diffMs = now.getTime() - date.getTime();
-  const diffMins = Math.floor(diffMs / 60000);
-  const diffHours = Math.floor(diffMs / 3600000);
-  const diffDays = Math.floor(diffMs / 86400000);
-
-  if (diffMins < 1) return 'Just now';
-  if (diffMins < 60) return `${diffMins}m ago`;
-  if (diffHours < 24) return `${diffHours}h ago`;
-  if (diffDays < 7) return `${diffDays}d ago`;
-
-  return date.toLocaleDateString(undefined, {
-    month: 'short',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
 };
 
 type PriorityBadgeColor = 'neutral' | 'info' | 'success' | 'warning' | 'error';

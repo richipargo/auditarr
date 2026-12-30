@@ -147,4 +147,49 @@ describe('MessageTable', () => {
     expect(screen.getByText('No Tags', { selector: 'p' })).toBeTruthy();
     expect(container.querySelectorAll('tbody tr')).toHaveLength(1);
   });
+
+  it('supports selectable checkboxes and click-to-filter without triggering row select', async () => {
+    const { emitted } = render(MessageTable, {
+      props: {
+        messages: mockMessages,
+        selectable: true,
+        selectedIds: [],
+      },
+    });
+
+    const selectAll = screen.getByLabelText('Select all messages');
+    await fireEvent.click(selectAll);
+    expect(emitted()['update:selectedIds']?.[0]).toEqual([['123-abc', '456-def', '789-ghi']]);
+
+    const rowCheckboxes = screen.getAllByLabelText('Select message');
+    await fireEvent.click(rowCheckboxes[0]!);
+    expect(emitted()['update:selectedIds']?.[1]).toEqual([['123-abc']]);
+    expect(emitted().select).toBeUndefined();
+
+    await fireEvent.click(screen.getByTitle('Filter by topic: sonarr'));
+    await fireEvent.click(screen.getByTitle('Filter by tag: tv'));
+    expect(emitted()['filter-topic']).toEqual([['sonarr']]);
+    expect(emitted()['filter-tag']).toEqual([['tv']]);
+    expect(emitted().select).toBeUndefined();
+  });
+
+  it('includes mobile-friendly responsive column and inline metadata classes', () => {
+    const { container } = render(MessageTable, {
+      props: { messages: mockMessages },
+    });
+
+    const priorityHeader = screen.getByRole('columnheader', { name: 'Priority' });
+    expect(priorityHeader.innerHTML).toContain('sr-only sm:not-sr-only');
+
+    const topicHeader = screen.getByRole('columnheader', { name: 'Topic' });
+    expect(topicHeader.className).toContain('hidden sm:table-cell');
+
+    const timeHeader = screen.getByRole('columnheader', { name: 'Time' });
+    expect(timeHeader.className).toContain('hidden sm:table-cell');
+
+    const tagsHeader = screen.getByRole('columnheader', { name: 'Tags' });
+    expect(tagsHeader.className).toContain('hidden md:table-cell');
+
+    expect(container.querySelector('.sm\\:hidden')).toBeTruthy();
+  });
 });

@@ -16,7 +16,15 @@
             :color="isMessagesRoute ? 'primary' : 'neutral'"
             icon="i-heroicons-inbox"
             label="Messages"
-            class="hidden lg:inline-flex"
+            class="hidden sm:inline-flex"
+          />
+          <UButton
+            :variant="hasToken ? 'soft' : 'ghost'"
+            :color="hasToken ? 'primary' : 'neutral'"
+            icon="i-heroicons-key"
+            aria-label="API token settings"
+            :title="hasToken ? 'API token configured' : 'Configure API token'"
+            @click="openAuthModal"
           />
           <UColorModeButton />
         </template>
@@ -48,6 +56,8 @@
       <UMain class="flex-1">
         <NuxtPage />
       </UMain>
+
+      <AuthTokenModal />
     </div>
   </UApp>
 </template>
@@ -55,4 +65,5 @@
 <script setup lang="ts">
 const route = useRoute();
 const isMessagesRoute = computed(() => route.path.startsWith('/messages'));
+const { hasToken, openAuthModal } = useApiToken();
 </script>

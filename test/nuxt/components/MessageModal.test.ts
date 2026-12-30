@@ -335,4 +335,48 @@ describe('MessageModal', () => {
 
     expect(emitted().delete).toEqual([['123-abc']]);
   });
+
+  it('supports prev/next footer navigation, keyboard shortcuts, click-to-filter, and poster hero layout', async () => {
+    const { emitted } = render(MessageModal, {
+      props: {
+        message: {
+          ...mockMessage,
+          metadata: {
+            poster: 'https://art.example.com/poster.jpg',
+            quality: 'WEBDL-1080p',
+            size: '2.50 GB',
+          },
+        },
+        modelValue: true,
+        hasPrevious: true,
+        hasNext: true,
+        positionLabel: '2 / 5',
+      },
+    });
+
+    expect(await screen.findByText('2 / 5')).toBeTruthy();
+
+    // Poster hero rendered once at top without duplicate Images gallery
+    const posterImgs = document.body.querySelectorAll('img[src="https://art.example.com/poster.jpg"]');
+    expect(posterImgs).toHaveLength(1);
+    expect(screen.queryByText('Images')).toBeNull();
+
+    // Footer buttons emit previous / next
+    await fireEvent.click(await screen.findByLabelText('Previous message'));
+    await fireEvent.click(await screen.findByLabelText('Next message'));
+    expect(emitted().previous).toHaveLength(1);
+    expect(emitted().next).toHaveLength(1);
+
+    // Keyboard shortcuts emit previous / next
+    await fireEvent.keyDown(window, { key: 'ArrowLeft' });
+    await fireEvent.keyDown(window, { key: 'ArrowRight' });
+    expect(emitted().previous).toHaveLength(2);
+    expect(emitted().next).toHaveLength(2);
+
+    // Click topic badge and tag badge emit filter events
+    await fireEvent.click(await screen.findByTitle('Filter by topic: sonarr'));
+    await fireEvent.click(await screen.findByTitle('Filter by tag: tv'));
+    expect(emitted()['filter-topic']).toEqual([['sonarr']]);
+    expect(emitted()['filter-tag']).toEqual([['tv']]);
+  });
 });
