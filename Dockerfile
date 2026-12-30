@@ -1,5 +1,5 @@
 # Build stage — always runs natively on $BUILDPLATFORM to avoid slow/hanging QEMU emulation of Vite/Rolldown
-FROM --platform=$BUILDPLATFORM node:22-bookworm AS builder
+FROM --platform=$BUILDPLATFORM node:26-bookworm AS builder
 
 ENV NUXT_TELEMETRY_DISABLED=1
 
@@ -18,7 +18,7 @@ COPY . .
 RUN npm run build
 
 # Swap only the single native binary (@libsql/linux-<arch>-gnu/index.node) when cross-building
-FROM --platform=$BUILDPLATFORM node:22-bookworm AS target-output
+FROM --platform=$BUILDPLATFORM node:26-bookworm AS target-output
 
 ARG BUILDARCH
 ARG TARGETARCH
@@ -45,7 +45,7 @@ RUN set -eu; \
   fi
 
 # Production stage (slim glibc image; no root node_modules needed)
-FROM node:22-bookworm-slim AS runner
+FROM node:26-bookworm-slim AS runner
 
 # Install gosu for privilege dropping
 RUN apt-get update && apt-get install -y --no-install-recommends gosu && rm -rf /var/lib/apt/lists/*
