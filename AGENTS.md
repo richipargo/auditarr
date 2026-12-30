@@ -29,7 +29,8 @@ Note: set `NUXT_TELEMETRY_DISABLED=1` in non-interactive shells if `nuxt prepare
 
 ## Docker Deployment
 
-- `Dockerfile` uses a multi-stage build (`node:22-bookworm` builder, `node:22-bookworm-slim` runner) with `WORKDIR /app` and no root `node_modules` in the runner stage.
+- `Dockerfile` uses a multi-stage build (`node:22-bookworm` `builder` and `target-output` on `$BUILDPLATFORM`, `node:22-bookworm-slim` `runner`) with `WORKDIR /app` and no root `node_modules` in the runner stage.
+- Cross-builds avoid QEMU emulation of Vite/Rolldown by building once on `$BUILDPLATFORM` and swapping only `@libsql/linux-<arch>-gnu` in `target-output` when `TARGETARCH != BUILDARCH`.
 - NuxtHub resolves `hub: { db: 'sqlite', dir: 'data' }` to `<rootDir>/data/db/sqlite.db` (`/app/data/db/sqlite.db` in Docker).
 - `docker-compose.yml` mounts `./data:/app/data` and `entrypoint.sh` creates/chowns `/app/data/db`, runs `gosu node node /app/scripts/migrate.mjs` (`_hub_migrations`-compatible, using bundled `.output/server/node_modules/@libsql/client`), then execs `gosu node node .output/server/index.mjs`.
 - `Dockerfile` `HEALTHCHECK` probes `GET /api/health`.

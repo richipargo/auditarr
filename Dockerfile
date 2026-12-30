@@ -1,5 +1,5 @@
-# Build stage
-FROM node:22-bookworm AS builder
+# Build stage — always runs natively on $BUILDPLATFORM to avoid slow/hanging QEMU emulation of Vite/Rolldown
+FROM --platform=$BUILDPLATFORM node:22-bookworm AS builder
 
 ENV NUXT_TELEMETRY_DISABLED=1
 
@@ -14,8 +14,35 @@ RUN npm ci
 # Copy source code
 COPY . .
 
-# Build the self-contained production output
+# Build the self-contained production output once (shared across target architectures)
 RUN npm run build
+
+# Swap only the single native binary (@libsql/linux-<arch>-gnu/index.node) when cross-building
+FROM --platform=$BUILDPLATFORM node:22-bookworm AS target-output
+
+ARG BUILDARCH
+ARG TARGETARCH
+
+WORKDIR /app
+
+COPY --from=builder /app/.output ./.output
+
+RUN set -eu; \
+  if [ "$TARGETARCH" != "$BUILDARCH" ]; then \
+    case "$TARGETARCH" in \
+      amd64) LIBSQL_PKG="@libsql/linux-x64-gnu" ;; \
+      arm64) LIBSQL_PKG="@libsql/linux-arm64-gnu" ;; \
+      *) echo "Unsupported TARGETARCH: $TARGETARCH" >&2; exit 1 ;; \
+    esac; \
+    LIBSQL_VER=$(node -p "require('./.output/server/node_modules/libsql/package.json').version"); \
+    echo "Swapping native libsql binary to ${LIBSQL_PKG}@${LIBSQL_VER} (${BUILDARCH} -> ${TARGETARCH})..."; \
+    rm -rf ./.output/server/node_modules/@libsql/linux-*; \
+    mkdir -p "./.output/server/node_modules/${LIBSQL_PKG}" /tmp/libsql-pack; \
+    cd /tmp/libsql-pack; \
+    npm pack "${LIBSQL_PKG}@${LIBSQL_VER}" --silent | tail -n 1 | xargs -I{} tar -xzf "{}" --strip-components=1 -C "/app/.output/server/node_modules/${LIBSQL_PKG}"; \
+    cd /app; \
+    rm -rf /tmp/libsql-pack; \
+  fi
 
 # Production stage (slim glibc image; no root node_modules needed)
 FROM node:22-bookworm-slim AS runner
@@ -34,7 +61,7 @@ WORKDIR /app
 RUN mkdir -p /app/data/db && chown -R node:node /app
 
 # Copy self-contained server/client output and standalone migration runner
-COPY --from=builder --chown=node:node /app/.output ./.output
+COPY --from=target-output --chown=node:node /app/.output ./.output
 COPY --chown=node:node scripts/migrate.mjs ./scripts/migrate.mjs
 
 # Copy entrypoint script
