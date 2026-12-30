@@ -117,6 +117,104 @@ describe('MessageModal', () => {
     expect(emitted()['update:modelValue']).toEqual([[false]]);
   });
 
+  it('renders Prowlarr metadata fields and Wiki link', async () => {
+    renderModal({
+      topic: 'prowlarr',
+      metadata: {
+        categories: ['TV', 'TV/HD'],
+        indexerFlags: ['Freeleech'],
+        genres: ['Sci-Fi'],
+        grabTrigger: 'Manual',
+        host: '192.168.1.10',
+        healthType: 'IndexerStatusCheck',
+        previousVersion: '1.20.0',
+        newVersion: '1.21.0',
+        wikiUrl: 'https://wiki.servarr.com/prowlarr/system',
+      },
+    });
+
+    expect((await screen.findAllByText('Categories')).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText('TV, TV/HD')).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText('Indexer Flags')).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText('Freeleech')).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText('Trigger')).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText('Manual')).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText('Health Check')).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText('IndexerStatusCheck')).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText('1.20.0 → 1.21.0')).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText('Wiki')).length).toBeGreaterThan(0);
+  });
+
+  it('renders Zerobyte backup metadata and Portabase database/audit metadata', async () => {
+    const { unmount } = renderModal({
+      topic: 'zerobyte',
+      metadata: {
+        source: 'zerobyte',
+        volume: 'appdata',
+        repository: 'b2-offsite',
+        schedule: 'nightly',
+        duration: '1m 42s',
+        filesProcessed: '12,480',
+        snapshotId: 'a1b2c3d4',
+        backupPhase: 'post',
+        jobId: 'job_42',
+        filePath: 'data/postgres',
+      },
+    });
+
+    expect((await screen.findAllByText('Backup Info')).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText('Volume')).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText('appdata')).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText('Repository')).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText('b2-offsite')).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText('Schedule')).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText('nightly')).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText('Duration')).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText('1m 42s')).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText('Snapshot')).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText('a1b2c3d4')).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText('Path')).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText('data/postgres')).length).toBeGreaterThan(0);
+    unmount();
+
+    const { unmount: unmountDb } = renderModal({
+      topic: 'portabase',
+      metadata: {
+        source: 'portabase',
+        eventName: 'error_backup',
+        level: 'critical',
+        status: 'error',
+        databaseName: 'prod-pg',
+        agent: 'eu-west-1',
+      },
+    });
+    expect((await screen.findAllByText('Backup Info')).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText('Database')).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText('prod-pg')).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText('Agent')).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText('eu-west-1')).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText('Event')).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText('error_backup')).length).toBeGreaterThan(0);
+    unmountDb();
+
+    renderModal({
+      topic: 'portabase',
+      metadata: {
+        source: 'portabase',
+        eventName: 'audit_alert',
+        level: 'warning',
+        status: 'failure',
+        actor: 'admin@example.com',
+        target: 'api-key-prod',
+      },
+    });
+    expect((await screen.findAllByText('Event Info')).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText('Actor')).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText('admin@example.com')).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText('Target')).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText('api-key-prod')).length).toBeGreaterThan(0);
+  });
+
   it('requires two-step confirmation before emitting delete', async () => {
     const { emitted } = renderModal();
     const deleteBtn = await screen.findByRole('button', { name: 'Delete' });

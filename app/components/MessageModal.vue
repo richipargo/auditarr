@@ -147,13 +147,13 @@
             </dl>
           </div>
 
-          <!-- Rich Metadata (Radarr/Sonarr) -->
+          <!-- Rich Metadata (Radarr/Sonarr/Prowlarr/Zerobyte/Portabase) -->
           <div
             v-if="hasRichMetadata"
             class="border-t border-muted pt-4"
           >
             <h4 class="text-sm font-semibold text-dimmed uppercase tracking-wider mb-3">
-              Media Info
+              {{ metadataSectionTitle }}
             </h4>
             <dl class="grid grid-cols-2 gap-4 text-sm">
               <div v-if="message.metadata?.quality">
@@ -244,6 +244,174 @@
                 <dt class="text-muted">File Name</dt>
                 <dd class="font-mono text-sm text-highlighted mt-1 truncate">
                   {{ message.metadata.fileName }}
+                </dd>
+              </div>
+
+              <div v-if="message.metadata?.categories?.length">
+                <dt class="text-muted">Categories</dt>
+                <dd class="text-sm text-highlighted mt-1">
+                  {{ message.metadata.categories.join(', ') }}
+                </dd>
+              </div>
+
+              <div v-if="message.metadata?.indexerFlags?.length">
+                <dt class="text-muted">Indexer Flags</dt>
+                <dd class="text-sm text-highlighted mt-1">
+                  {{ message.metadata.indexerFlags.join(', ') }}
+                </dd>
+              </div>
+
+              <div v-if="message.metadata?.genres?.length">
+                <dt class="text-muted">Genres</dt>
+                <dd class="text-sm text-highlighted mt-1">
+                  {{ message.metadata.genres.join(', ') }}
+                </dd>
+              </div>
+
+              <div v-if="message.metadata?.grabTrigger">
+                <dt class="text-muted">Trigger</dt>
+                <dd class="text-sm text-highlighted mt-1">
+                  {{ message.metadata.grabTrigger }}
+                </dd>
+              </div>
+
+              <div v-if="message.metadata?.host">
+                <dt class="text-muted">Host</dt>
+                <dd class="text-sm text-highlighted mt-1">
+                  {{ message.metadata.host }}
+                </dd>
+              </div>
+
+              <div v-if="message.metadata?.healthType">
+                <dt class="text-muted">Health Check</dt>
+                <dd class="text-sm text-highlighted mt-1">
+                  {{ message.metadata.healthType }}
+                </dd>
+              </div>
+
+              <div v-if="formattedVersionChange">
+                <dt class="text-muted">Version</dt>
+                <dd class="font-mono text-sm text-highlighted mt-1">
+                  {{ formattedVersionChange }}
+                </dd>
+              </div>
+
+              <div v-if="formattedPublishDate">
+                <dt class="text-muted">Published</dt>
+                <dd class="text-sm text-highlighted mt-1">
+                  {{ formattedPublishDate }}
+                </dd>
+              </div>
+
+              <div v-if="message.metadata?.filePath">
+                <dt class="text-muted">Path</dt>
+                <dd class="font-mono text-sm text-highlighted mt-1 truncate">
+                  {{ message.metadata.filePath }}
+                </dd>
+              </div>
+
+              <div v-if="message.metadata?.eventName">
+                <dt class="text-muted">Event</dt>
+                <dd class="font-mono text-sm text-highlighted mt-1">
+                  {{ message.metadata.eventName }}
+                </dd>
+              </div>
+
+              <div v-if="message.metadata?.level">
+                <dt class="text-muted">Level</dt>
+                <dd class="text-sm text-highlighted mt-1">
+                  {{ message.metadata.level }}
+                </dd>
+              </div>
+
+              <div v-if="message.metadata?.status">
+                <dt class="text-muted">Status</dt>
+                <dd class="text-sm text-highlighted mt-1">
+                  {{ message.metadata.status }}
+                </dd>
+              </div>
+
+              <div v-if="message.metadata?.backupPhase">
+                <dt class="text-muted">Phase</dt>
+                <dd class="text-sm text-highlighted mt-1">
+                  {{ message.metadata.backupPhase }}
+                </dd>
+              </div>
+
+              <div v-if="message.metadata?.volume">
+                <dt class="text-muted">Volume</dt>
+                <dd class="text-sm text-highlighted mt-1">
+                  {{ message.metadata.volume }}
+                </dd>
+              </div>
+
+              <div v-if="message.metadata?.repository">
+                <dt class="text-muted">Repository</dt>
+                <dd class="text-sm text-highlighted mt-1">
+                  {{ message.metadata.repository }}
+                </dd>
+              </div>
+
+              <div v-if="message.metadata?.schedule">
+                <dt class="text-muted">Schedule</dt>
+                <dd class="text-sm text-highlighted mt-1">
+                  {{ message.metadata.schedule }}
+                </dd>
+              </div>
+
+              <div v-if="message.metadata?.databaseName">
+                <dt class="text-muted">Database</dt>
+                <dd class="text-sm text-highlighted mt-1">
+                  {{ message.metadata.databaseName }}
+                </dd>
+              </div>
+
+              <div v-if="message.metadata?.agent">
+                <dt class="text-muted">Agent</dt>
+                <dd class="text-sm text-highlighted mt-1">
+                  {{ message.metadata.agent }}
+                </dd>
+              </div>
+
+              <div v-if="message.metadata?.duration">
+                <dt class="text-muted">Duration</dt>
+                <dd class="text-sm text-highlighted mt-1">
+                  {{ message.metadata.duration }}
+                </dd>
+              </div>
+
+              <div v-if="message.metadata?.filesProcessed">
+                <dt class="text-muted">Files Processed</dt>
+                <dd class="text-sm text-highlighted mt-1">
+                  {{ message.metadata.filesProcessed }}
+                </dd>
+              </div>
+
+              <div v-if="message.metadata?.snapshotId">
+                <dt class="text-muted">Snapshot</dt>
+                <dd class="font-mono text-sm text-highlighted mt-1 truncate">
+                  {{ message.metadata.snapshotId }}
+                </dd>
+              </div>
+
+              <div v-if="message.metadata?.jobId">
+                <dt class="text-muted">Job ID</dt>
+                <dd class="font-mono text-sm text-highlighted mt-1 truncate">
+                  {{ message.metadata.jobId }}
+                </dd>
+              </div>
+
+              <div v-if="message.metadata?.actor">
+                <dt class="text-muted">Actor</dt>
+                <dd class="text-sm text-highlighted mt-1">
+                  {{ message.metadata.actor }}
+                </dd>
+              </div>
+
+              <div v-if="message.metadata?.target">
+                <dt class="text-muted">Target</dt>
+                <dd class="text-sm text-highlighted mt-1">
+                  {{ message.metadata.target }}
                 </dd>
               </div>
             </dl>
@@ -384,6 +552,42 @@ const hasRichMetadata = computed(() => {
   return Boolean(metadata && Object.keys(metadata).length > 0);
 });
 
+const metadataSectionTitle = computed(() => {
+  const m = props.message.metadata;
+  if (!m) return 'Media Info';
+
+  const hasMedia = Boolean(
+    m.seriesName
+    || m.movieTitle
+    || m.quality
+    || m.indexer
+    || m.releaseGroup
+    || m.categories?.length
+    || m.indexerFlags?.length
+    || m.genres?.length,
+  );
+  if (hasMedia) return 'Media Info';
+
+  const hasBackup = Boolean(
+    m.volume
+    || m.repository
+    || m.schedule
+    || m.snapshotId
+    || m.jobId
+    || m.backupPhase
+    || m.databaseName
+    || m.agent
+    || m.duration
+    || m.filesProcessed,
+  );
+  if (hasBackup) return 'Backup Info';
+
+  const hasEvent = Boolean(m.eventName || m.level || m.status || m.actor || m.target);
+  if (hasEvent) return 'Event Info';
+
+  return 'Media Info';
+});
+
 const formattedEpisodeNumber = computed(() => {
   const season = props.message.metadata?.seasonNumber;
   const episode = props.message.metadata?.episodeNumber;
@@ -391,6 +595,20 @@ const formattedEpisodeNumber = computed(() => {
   if (season) return `S${season}`;
   if (episode) return `E${episode}`;
   return '';
+});
+
+const formattedVersionChange = computed(() => {
+  const prev = props.message.metadata?.previousVersion;
+  const next = props.message.metadata?.newVersion;
+  if (prev && next) return `${prev} → ${next}`;
+  return next ?? prev ?? '';
+});
+
+const formattedPublishDate = computed(() => {
+  const raw = props.message.metadata?.publishDate;
+  if (!raw) return '';
+  const date = new Date(raw);
+  return Number.isNaN(date.getTime()) ? raw : date.toLocaleString();
 });
 
 // Extract images from message content and metadata
@@ -465,6 +683,10 @@ const extractedLinks = computed(() => {
     if (traktId && !traktId.startsWith('http')) {
       links.push({ label: 'Trakt', url: `https://trakt.tv/movies/${traktId}` });
     }
+  }
+
+  if (metadata.wikiUrl) {
+    links.push({ label: 'Wiki', url: metadata.wikiUrl });
   }
 
   return links;

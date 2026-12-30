@@ -12,8 +12,8 @@
 
 ## Features
 
-- **ntfy.sh-compatible ingestion** - Accepts headers, query parameters (including Sonarr's built-in ntfy provider), and JSON request bodies
-- **Native `*arr` webhooks** - Dedicated `/api/webhooks/sonarr`, `/api/webhooks/radarr`, and generic webhook endpoints extracting quality, size, release group, custom formats, posters/fanart, and IMDb/TMDb/TVDb links automatically
+- **ntfy.sh-compatible ingestion** - Accepts headers, query parameters (including Sonarr's built-in ntfy provider), JSON bodies on `/api/{topic}`, and standard ntfy root JSON publishing on `POST /api` (including Portabase's built-in ntfy channel)
+- **Native webhooks** - Dedicated `/api/webhooks/sonarr`, `/api/webhooks/radarr`, `/api/webhooks/prowlarr`, `/api/webhooks/zerobyte`, `/api/webhooks/portabase`, and generic webhook endpoints extracting quality, size, release group, custom formats, indexer categories/flags, posters/fanart, IMDb/TMDb/TVDb links, backup summaries, and database/audit events automatically
 - **Persistent SQLite storage** - Powered by NuxtHub (`@nuxthub/core`), Drizzle ORM, and `@libsql/client` with WAL mode enabled
 - **Search, filter & URL-synced views** - Filter by topic, priority, exact tag, full-text search, and inclusive date range with pagination and shareable URLs
 - **Live SSE updates** - Real-time notifications in the dashboard via `/api/stream` with pause/resume toggle and manual refresh
@@ -80,14 +80,31 @@ curl -X POST http://localhost:3000/api/radarr \
   -d '{"title":"Movie Downloaded","message":"Inception (2010)","priority":4,"tags":["movie","4k"]}'
 ```
 
-### Configure Sonarr/Radarr
+### Configure Sonarr/Radarr/Prowlarr
 
 1. Go to **Settings -> Connect**
 2. Choose either:
-   - **Webhook** (recommended for rich posters, custom formats & external IDs): `http://your-auditarr-server:3000/api/webhooks/sonarr` (or `radarr`)
-   - **ntfy**: `http://your-auditarr-server:3000/api/sonarr` (or `radarr`)
+   - **Webhook** (recommended for rich posters, custom formats, indexer categories/flags & external IDs): `http://your-auditarr-server:3000/api/webhooks/sonarr` (or `radarr` / `prowlarr`)
+   - **ntfy**: `http://your-auditarr-server:3000/api/sonarr` (or `radarr` / `prowlarr`)
 3. If auth is enabled, configure **Bearer** token, `?auth=<token>`, or **HTTP Basic** auth (`username:password`, or empty username / `tk` with token as password)
 4. Test and save
+
+Prowlarr webhook events supported natively: `Grab` (release title, indexer, requesting app `source`, categories, genres, indexer flags, size, trigger, host, download client), `Health`, `HealthRestored`, `ApplicationUpdate`, and `Test`.
+
+### Configure Zerobyte
+
+1. Add your AuditArr origin (e.g. `http://your-auditarr-server:3000`) to Zerobyte's `WEBHOOK_ALLOWED_ORIGINS` environment variable and restart Zerobyte.
+2. Choose one of:
+   - **Generic Webhook destination** (recommended for structured backup metadata): set URL to `http://your-auditarr-server:3000/api/webhooks/zerobyte`, method `POST`, content type `application/json`, enable **Use JSON Template** with Title Key `title` and Message Key `message`, and optionally add `Authorization: Bearer <token>`.
+   - **Pre/Post-backup lifecycle webhooks** (per backup job under **Advanced**): point **Pre-backup webhook** and/or **Post-backup webhook** at `http://your-auditarr-server:3000/api/webhooks/zerobyte` with empty body (sends `backup.pre` / `backup.post` JSON).
+   - **Built-in ntfy destination**: set **Server URL** to `http://your-auditarr-server:3000` and **Topic** to `api/zerobyte` (optionally set **Access token** or Basic Auth).
+
+### Configure Portabase
+
+1. Go to **Notifications -> Channels** and create a channel using either:
+   - **Webhook** (recommended for structured database, agent, and audit metadata): set **Webhook URL** to `http://your-auditarr-server:3000/api/webhooks/portabase` and optionally add custom header `Authorization: Bearer <token>`.
+   - **ntfy**: set **Server URL** to `http://your-auditarr-server:3000/api` (AuditArr accepts standard ntfy root JSON publishing with `"topic"` in the body), **Topic Name** to `portabase`, and optionally configure **Access Token** or Basic Auth.
+2. Send a test notification and save.
 
 ---
 
@@ -95,8 +112,9 @@ curl -X POST http://localhost:3000/api/radarr \
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
+| `POST` | `/api` | Standard ntfy.sh root JSON publish (`{ "topic": "...", "message": "...", ... }`; supports Portabase's ntfy provider) |
 | `POST` | `/api/{topic}` | Publish ntfy.sh-compatible message to a topic (normalizes topic to lowercase; returns persisted `MessageResponse`) |
-| `POST` | `/api/webhooks/{source}` | Ingest native Sonarr, Radarr, or generic homelab webhook JSON payloads |
+| `POST` | `/api/webhooks/{source}` | Ingest native Sonarr, Radarr, Prowlarr, Zerobyte, Portabase, or generic homelab webhook JSON payloads |
 | `GET` | `/api/{topic}` | Get messages for a topic (`limit` 1-500 default `100`, `offset` >= 0) |
 | `GET` | `/api/topics` | List all unique topic names |
 | `GET` | `/api/tags` | List all distinct tags |

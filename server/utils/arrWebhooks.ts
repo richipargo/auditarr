@@ -408,9 +408,484 @@ function extractGenericWebhook(topic: string, payload: JsonRecord): ParsedWebhoo
   };
 }
 
+function extractStringList(val: unknown): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const item of asArray(val)) {
+    const str = asString(item) ?? asString(asRecord(item)?.name);
+    if (str && !seen.has(str)) {
+      seen.add(str);
+      out.push(str);
+    }
+  }
+  return out;
+}
+
+function extractProwlarrWebhook(topic: string, payload: JsonRecord): ParsedWebhook {
+  const eventType = asString(payload.eventType) ?? 'Unknown';
+  const release = asRecord(payload.release);
+  const instanceName = asString(payload.instanceName) ?? 'Prowlarr';
+  const applicationUrl = asValidHttpUrl(payload.applicationUrl);
+  const wikiUrl = asValidHttpUrl(payload.wikiUrl);
+
+  const rich: RichMetadata = { source: 'prowlarr' };
+  const tags = ['prowlarr', eventType.toLowerCase()];
+
+  let priority = eventPriority(eventType, payload);
+  let title = `${instanceName}: ${eventType}`;
+  let message = asString(payload.message) ?? '';
+  let click = applicationUrl;
+
+  switch (eventType) {
+    case 'Grab': {
+      const releaseTitle = asString(release?.releaseTitle) ?? asString(release?.title);
+      if (releaseTitle) rich.fileName = releaseTitle;
+
+      const indexer = asString(release?.indexer);
+      if (indexer) rich.indexer = indexer;
+
+      const sizeBytes = asNumber(release?.size);
+      if (sizeBytes !== undefined && sizeBytes > 0) rich.size = formatBytes(sizeBytes);
+
+      const publishDate = asString(release?.publishDate);
+      if (publishDate) rich.publishDate = publishDate;
+
+      const categories = extractStringList(release?.categories);
+      if (categories.length > 0) rich.categories = categories;
+
+      const genres = extractStringList(release?.genres);
+      if (genres.length > 0) rich.genres = genres;
+
+      const indexerFlags = extractStringList(release?.indexerFlags);
+      if (indexerFlags.length > 0) rich.indexerFlags = indexerFlags;
+
+      const downstreamSource = asString(payload.source);
+      if (downstreamSource) {
+        rich.source = downstreamSource;
+        const lowerSource = downstreamSource.toLowerCase();
+        if (lowerSource !== 'prowlarr') {
+          tags.push(lowerSource);
+        }
+      }
+
+      const grabTrigger = asString(payload.trigger);
+      if (grabTrigger) rich.grabTrigger = grabTrigger;
+
+      const host = asString(payload.host);
+      if (host) rich.host = host;
+
+      const downloadClient = asString(payload.downloadClient);
+      if (downloadClient) rich.downloadClient = downloadClient;
+
+      const downloadClientType = asString(payload.downloadClientType);
+      if (downloadClientType) rich.downloadClientType = downloadClientType;
+
+      const downloadId = asString(payload.downloadId);
+      if (downloadId) rich.downloadId = downloadId;
+
+      for (const flag of indexerFlags) {
+        tags.push(flag.toLowerCase());
+      }
+
+      priority = 3;
+      title = releaseTitle ? `Release Grabbed: ${releaseTitle}` : 'Release Grabbed';
+      if (!message) {
+        message = [
+          releaseTitle ?? 'Release grabbed',
+          indexer ? `Indexer: ${indexer}` : '',
+          downstreamSource ? `App: ${downstreamSource}` : '',
+          categories.length > 0 ? `Categories: ${categories.join(', ')}` : '',
+          rich.size ? `Size: ${rich.size}` : '',
+          downloadClient ? `Download Client: ${downloadClient}` : '',
+          indexerFlags.length > 0 ? `Flags: ${indexerFlags.join(', ')}` : '',
+        ].filter(Boolean).join('\n');
+      }
+      break;
+    }
+    case 'Health': {
+      const level = asString(payload.level);
+      const lowerLevel = level?.toLowerCase();
+      if (lowerLevel === 'error') priority = 5;
+      else if (lowerLevel === 'warning') priority = 4;
+      else if (lowerLevel === 'notice') priority = 3;
+      else priority = 4;
+
+      const healthType = asString(payload.type);
+      if (healthType) rich.healthType = healthType;
+      if (wikiUrl) rich.wikiUrl = wikiUrl;
+
+      tags.push('health');
+      if (lowerLevel) tags.push(lowerLevel);
+
+      title = `${instanceName} Health ${level ?? 'Warning'}`;
+      if (!message) message = healthType ?? 'Health check issue reported';
+      click = applicationUrl ?? wikiUrl;
+      break;
+    }
+    case 'HealthRestored': {
+      const healthType = asString(payload.type);
+      if (healthType) rich.healthType = healthType;
+      if (wikiUrl) rich.wikiUrl = wikiUrl;
+
+      tags.push('health');
+      priority = 2;
+      title = `${instanceName} Health Restored`;
+      if (!message) message = healthType ?? 'Health check recovered';
+      click = applicationUrl ?? wikiUrl;
+      break;
+    }
+    case 'ApplicationUpdate': {
+      const previousVersion = asString(payload.previousVersion);
+      const newVersion = asString(payload.newVersion);
+      if (previousVersion) rich.previousVersion = previousVersion;
+      if (newVersion) rich.newVersion = newVersion;
+
+      priority = 2;
+      title = `${instanceName} Updated`;
+      if (!message) message = `Updated from ${previousVersion ?? '?'} to ${newVersion ?? '?'}`;
+      break;
+    }
+    case 'Test':
+      priority = 2;
+      title = `${instanceName} Webhook Test`;
+      if (!message) message = 'Test webhook received from Prowlarr.';
+      break;
+    default:
+      if (!message) message = `Prowlarr event: ${eventType}`;
+  }
+
+  return {
+    topic,
+    message,
+    metadata: {
+      title,
+      priority,
+      tags: Array.from(new Set(tags)),
+      click,
+      metadata: rich,
+    },
+  };
+}
+
+function parseKeyValueLines(text?: string): Map<string, string> {
+  const map = new Map<string, string>();
+  if (!text) return map;
+  for (const rawLine of text.split(/\r?\n/)) {
+    const cleaned = rawLine.trim().replace(/^-\s+/, '');
+    const colonIdx = cleaned.indexOf(':');
+    if (colonIdx <= 0) continue;
+    const key = cleaned.slice(0, colonIdx).trim().toLowerCase();
+    const value = cleaned.slice(colonIdx + 1).trim();
+    if (key && value && !map.has(key)) {
+      map.set(key, value);
+    }
+  }
+  return map;
+}
+
+function ignoreNA(value?: string): string | undefined {
+  if (!value) return undefined;
+  return value.toLowerCase() === 'n/a' ? undefined : value;
+}
+
+function extractZerobyteWebhook(topic: string, payload: JsonRecord): ParsedWebhook {
+  const eventLower = asString(payload.event)?.toLowerCase();
+  const phaseLower = asString(payload.phase)?.toLowerCase();
+  const click = asValidHttpUrl(payload.url) ?? asValidHttpUrl(payload.applicationUrl);
+
+  if (eventLower === 'backup.pre' || eventLower === 'backup.post' || phaseLower === 'pre' || phaseLower === 'post') {
+    const backupPhase = phaseLower === 'pre' || phaseLower === 'post'
+      ? phaseLower
+      : (eventLower === 'backup.pre' ? 'pre' : 'post');
+    const eventName = eventLower === 'backup.pre' || eventLower === 'backup.post'
+      ? eventLower
+      : `backup.${backupPhase}`;
+    const sourcePath = asString(payload.sourcePath);
+    const jobId = asString(payload.jobId);
+    const schedule = asString(payload.scheduleName) ?? asString(payload.scheduleId);
+    const scheduleId = asString(payload.scheduleId);
+    const organizationId = asString(payload.organizationId);
+    const status = asString(payload.status)?.toLowerCase() ?? (backupPhase === 'pre' ? 'started' : undefined);
+    const errorDetail = asString(payload.error);
+
+    const rich: RichMetadata = {
+      source: 'zerobyte',
+      backupPhase,
+      eventName,
+    };
+    if (jobId) rich.jobId = jobId;
+    if (schedule) rich.schedule = schedule;
+    if (sourcePath) rich.filePath = sourcePath;
+    if (status) rich.status = status;
+
+    const tags = ['zerobyte', 'backup', backupPhase];
+    let priority: number;
+    let title: string;
+
+    if (backupPhase === 'pre') {
+      priority = 2;
+      title = sourcePath ? `Zerobyte Pre-Backup: ${sourcePath}` : 'Zerobyte Pre-Backup Hook';
+    }
+    else {
+      if (status) tags.push(status);
+      let statusLabel: string;
+      switch (status) {
+        case 'error':
+          priority = 5;
+          statusLabel = 'Failed';
+          break;
+        case 'warning':
+          priority = 4;
+          statusLabel = 'Warning';
+          break;
+        case 'cancelled':
+          priority = 4;
+          statusLabel = 'Cancelled';
+          break;
+        case 'success':
+          priority = 2;
+          statusLabel = 'Succeeded';
+          break;
+        default:
+          priority = 3;
+          statusLabel = 'Completed';
+          break;
+      }
+      title = sourcePath ? `Zerobyte Post-Backup ${statusLabel}: ${sourcePath}` : `Zerobyte Post-Backup ${statusLabel}`;
+    }
+
+    const message = asString(payload.message) ?? [
+      `Phase: ${backupPhase}`,
+      status ? `Status: ${status}` : '',
+      sourcePath ? `Source path: ${sourcePath}` : '',
+      jobId ? `Job ID: ${jobId}` : '',
+      scheduleId ? `Schedule ID: ${scheduleId}` : '',
+      organizationId ? `Organization ID: ${organizationId}` : '',
+      errorDetail ? `Error: ${errorDetail}` : '',
+    ].filter(Boolean).join('\n');
+
+    return {
+      topic,
+      message,
+      metadata: {
+        title,
+        priority,
+        tags: Array.from(new Set(tags)),
+        click,
+        metadata: rich,
+      },
+    };
+  }
+
+  const rawTitle = asString(payload.title) ?? asString(payload.subject);
+  const rawMessage = asString(payload.message) ?? asString(payload.body) ?? asString(payload.text);
+  const fields = parseKeyValueLines(rawMessage);
+
+  const rich: RichMetadata = { source: 'zerobyte' };
+
+  const volume = fields.get('volume') ?? asString(payload.volume) ?? asString(payload.volumeName);
+  if (volume) rich.volume = volume;
+
+  const sourceRepo = fields.get('source repository');
+  const mirrorRepo = fields.get('mirror repository');
+  const repository = fields.get('repository')
+    ?? (sourceRepo && mirrorRepo ? `${sourceRepo} → ${mirrorRepo}` : (sourceRepo ?? mirrorRepo))
+    ?? asString(payload.repository)
+    ?? asString(payload.repositoryName);
+  if (repository) rich.repository = repository;
+
+  const schedule = fields.get('schedule') ?? asString(payload.schedule) ?? asString(payload.scheduleName);
+  if (schedule) rich.schedule = schedule;
+
+  const duration = ignoreNA(fields.get('duration') ?? fields.get('total duration')) ?? asString(payload.duration);
+  if (duration) rich.duration = duration;
+
+  let size = fields.get('size') ?? fields.get('total bytes processed') ?? fields.get('data added');
+  if (!size) {
+    if (typeof payload.size === 'number' && Number.isFinite(payload.size) && payload.size > 0) {
+      size = formatBytes(payload.size);
+    }
+    else {
+      size = asString(payload.size);
+    }
+  }
+  if (size) rich.size = size;
+
+  const filesProcessed = fields.get('files') ?? fields.get('total files processed');
+  if (filesProcessed) rich.filesProcessed = filesProcessed;
+
+  const snapshotId = ignoreNA(fields.get('snapshot')) ?? asString(payload.snapshotId);
+  if (snapshotId) rich.snapshotId = snapshotId;
+
+  const classifyText = [rawTitle, asString(payload.status), asString(payload.eventType)]
+    .filter((s): s is string => Boolean(s))
+    .join(' ')
+    .toLowerCase();
+
+  let priority = 3;
+  let tags: string[] = ['zerobyte', 'backup'];
+
+  if (classifyText.includes('mirror sync failed')) {
+    rich.eventName = 'mirror_sync_failure';
+    rich.status = 'failure';
+    priority = 5;
+    tags = ['zerobyte', 'backup', 'mirror', 'failure'];
+  }
+  else if (classifyText.includes('failed') || classifyText.includes('failure') || classifyText.includes('error')) {
+    rich.eventName = 'failure';
+    rich.status = 'failure';
+    priority = 5;
+    tags = ['zerobyte', 'backup', 'failure'];
+  }
+  else if (classifyText.includes('completed with warnings') || classifyText.includes('warning')) {
+    rich.eventName = 'warning';
+    rich.status = 'warning';
+    priority = 4;
+    tags = ['zerobyte', 'backup', 'warning'];
+  }
+  else if (classifyText.includes('completed successfully') || classifyText.includes('success')) {
+    rich.eventName = 'success';
+    rich.status = 'success';
+    priority = 2;
+    tags = ['zerobyte', 'backup', 'success'];
+  }
+  else if (classifyText.includes('started') || classifyText.includes('start')) {
+    rich.eventName = 'start';
+    rich.status = 'started';
+    priority = 2;
+    tags = ['zerobyte', 'backup', 'start'];
+  }
+  else if (classifyText.includes('test notification') || classifyText.includes('test')) {
+    rich.eventName = 'test';
+    rich.status = 'test';
+    priority = 2;
+    tags = ['zerobyte', 'test'];
+  }
+
+  return {
+    topic,
+    message: rawMessage ?? rawTitle ?? 'Zerobyte backup notification',
+    metadata: {
+      title: rawTitle ?? 'Zerobyte Notification',
+      priority,
+      tags: Array.from(new Set(tags)),
+      click,
+      metadata: rich,
+    },
+  };
+}
+
+function extractPortabaseWebhook(topic: string, payload: JsonRecord): ParsedWebhook {
+  const eventName = asString(payload.event);
+  const eventLower = eventName?.toLowerCase();
+  const levelLower = asString(payload.level)?.toLowerCase();
+  const data = asRecord(payload.data);
+
+  let priority: number;
+  switch (levelLower) {
+    case 'critical':
+      priority = 5;
+      break;
+    case 'error':
+    case 'warning':
+      priority = 4;
+      break;
+    case 'info':
+      priority = 2;
+      break;
+    default:
+      if (eventLower?.startsWith('error_')) priority = 5;
+      else if (eventLower?.startsWith('success_') || eventLower === 'weekly_report') priority = 2;
+      else priority = 3;
+      break;
+  }
+
+  const rich: RichMetadata = { source: 'portabase' };
+  if (eventName) rich.eventName = eventName;
+  if (levelLower) rich.level = levelLower;
+
+  const timestamp = asString(payload.timestamp) ?? asString(data?.occurredAt);
+  if (timestamp) rich.timestamp = timestamp;
+
+  const databaseName = asString(data?.databaseName);
+  const agent = asString(data?.agent);
+  const host = asString(data?.host);
+  const actor = asString(data?.actor);
+  const target = asString(data?.target);
+  const status = asString(data?.outcome)
+    ?? asString(data?.status)
+    ?? (eventLower?.startsWith('success_') ? 'success' : eventLower?.startsWith('error_') ? 'error' : undefined);
+
+  if (databaseName) rich.databaseName = databaseName;
+  if (agent) rich.agent = agent;
+  if (host) rich.host = host;
+  if (actor) rich.actor = actor;
+  if (target) rich.target = target;
+  if (status) rich.status = status;
+
+  if (typeof data?.size === 'number' && Number.isFinite(data.size) && data.size > 0) {
+    rich.size = formatBytes(data.size);
+  }
+  else {
+    const sizeStr = asString(data?.size);
+    if (sizeStr) rich.size = sizeStr;
+  }
+
+  if (typeof data?.duration === 'number' && Number.isFinite(data.duration)) {
+    rich.duration = `${Math.round(data.duration)}s`;
+  }
+  else {
+    const durationStr = asString(data?.duration);
+    if (durationStr) rich.duration = durationStr;
+  }
+
+  const baseTitle = asString(payload.title) ?? (eventName ? `Portabase: ${eventName}` : 'Portabase Notification');
+  const contextSubject = rich.databaseName ?? rich.agent ?? rich.target;
+  const title = contextSubject && !baseTitle.toLowerCase().includes(contextSubject.toLowerCase())
+    ? `${baseTitle}: ${contextSubject}`
+    : baseTitle;
+
+  const baseMessage = asString(payload.message) ?? (eventName ? `Portabase event: ${eventName}` : 'Portabase notification');
+  const errorDetail = asString(data?.error);
+  const message = errorDetail && !baseMessage.toLowerCase().includes(errorDetail.toLowerCase())
+    ? `${baseMessage}\nError: ${errorDetail}`
+    : baseMessage;
+
+  const tags = ['portabase'];
+  if (eventLower) {
+    tags.push(eventLower);
+    if (eventLower.includes('backup')) tags.push('backup');
+    if (eventLower.includes('restore')) tags.push('restore');
+    if (eventLower.includes('health')) tags.push('health');
+    if (eventLower === 'audit_alert') tags.push('audit');
+    if (eventLower === 'weekly_report') tags.push('report');
+  }
+  else if (baseTitle.toLowerCase().includes('test')) {
+    tags.push('test');
+  }
+  if (levelLower) tags.push(levelLower);
+
+  const click = asValidHttpUrl(payload.url) ?? asValidHttpUrl(data?.url);
+
+  return {
+    topic,
+    message,
+    metadata: {
+      title,
+      priority,
+      tags: Array.from(new Set(tags)),
+      click,
+      metadata: rich,
+    },
+  };
+}
+
 export function parseArrWebhook(source: string, payload: JsonRecord): ParsedWebhook {
   const topic = normalizeTopic(source);
   if (topic === 'sonarr') return extractSonarrWebhook(topic, payload);
   if (topic === 'radarr') return extractRadarrWebhook(topic, payload);
+  if (topic === 'prowlarr') return extractProwlarrWebhook(topic, payload);
+  if (topic === 'zerobyte') return extractZerobyteWebhook(topic, payload);
+  if (topic === 'portabase') return extractPortabaseWebhook(topic, payload);
   return extractGenericWebhook(topic, payload);
 }

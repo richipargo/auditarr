@@ -115,10 +115,25 @@ export function extractMetadataFromRequest(
       'customFormat', 'seriesName', 'episodeTitle', 'episodeNumber', 'seasonNumber',
       'movieTitle', 'movieYear', 'poster', 'fanart', 'banner', 'thumbnail', 'image',
       'posterUrl', 'fanartUrl', 'imdbId', 'imdb', 'tmdbId', 'tmdb', 'tvdbId', 'tvdb',
-      'traktId', 'trakt', 'fileName', 'filePath', 'attach', 'filename', 'line', 'timestamp',
+      'traktId', 'trakt', 'fileName', 'filePath', 'grabTrigger', 'host',
+      'downloadClientType', 'downloadId', 'publishDate', 'wikiUrl', 'healthType',
+      'previousVersion', 'newVersion', 'eventName', 'level', 'status', 'volume',
+      'repository', 'schedule', 'snapshotId', 'jobId', 'backupPhase', 'duration',
+      'filesProcessed', 'databaseName', 'agent', 'actor', 'target', 'attach',
+      'filename', 'line', 'timestamp',
     ];
     for (const key of stringKeys) {
       copyString(key);
+    }
+    const arrayKeys: ('categories' | 'genres' | 'indexerFlags')[] = ['categories', 'genres', 'indexerFlags'];
+    for (const key of arrayKeys) {
+      const val = rawMeta[key];
+      if (Array.isArray(val)) {
+        const items = val.map(v => asString(v)).filter((v): v is string => v !== undefined);
+        if (items.length > 0) {
+          richMetadata[key] = items;
+        }
+      }
     }
     if (rawMeta.customFormatScore !== undefined && rawMeta.customFormatScore !== null && rawMeta.customFormatScore !== '') {
       const score = Number(rawMeta.customFormatScore);

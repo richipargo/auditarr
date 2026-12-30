@@ -194,6 +194,72 @@ Size: 45.2 MB`,
     event: 'message',
     createdAt: new Date(Date.now() - 43200000),
   },
+  {
+    topic: 'prowlarr',
+    message: 'Release grabbed from NZBgeek via Sonarr.\nCategories: TV, TV/HD\nSize: 1.85 GB\nDownload Client: SABnzbd',
+    title: 'Release Grabbed: Severance.S02E01.1080p.WEB-DL-GROUP',
+    priority: 3,
+    tags: JSON.stringify(['prowlarr', 'grab', 'sonarr', 'freeleech']),
+    click: 'https://prowlarr.local',
+    icon: null,
+    actions: null,
+    metadata: JSON.stringify({
+      source: 'Sonarr',
+      indexer: 'NZBgeek',
+      fileName: 'Severance.S02E01.1080p.WEB-DL-GROUP',
+      size: '1.85 GB',
+      categories: ['TV', 'TV/HD'],
+      indexerFlags: ['Freeleech'],
+      grabTrigger: 'Manual',
+      downloadClient: 'SABnzbd',
+    }),
+    event: 'message',
+    createdAt: new Date(Date.now() - 1800000),
+  },
+  {
+    topic: 'zerobyte',
+    message: 'Volume: appdata\nRepository: b2-offsite\nSchedule: nightly-appdata\nOverview:\n- Data added: 184.20 MiB\n- Total files processed: 12,480\n- Total bytes processed: 4.82 GiB\nBackup Statistics:\n- Total duration: 1m 42s\n- Snapshot: a1b2c3d4',
+    title: 'Zerobyte nightly-appdata completed successfully',
+    priority: 2,
+    tags: JSON.stringify(['zerobyte', 'backup', 'success']),
+    click: null,
+    icon: null,
+    actions: null,
+    metadata: JSON.stringify({
+      source: 'zerobyte',
+      eventName: 'success',
+      status: 'success',
+      volume: 'appdata',
+      repository: 'b2-offsite',
+      schedule: 'nightly-appdata',
+      size: '4.82 GiB',
+      duration: '1m 42s',
+      filesProcessed: '12,480',
+      snapshotId: 'a1b2c3d4',
+    }),
+    event: 'message',
+    createdAt: new Date(Date.now() - 900000),
+  },
+  {
+    topic: 'portabase',
+    message: 'An error occurred during backup on 2026-12-30.\nError: Check database connection or agent',
+    title: 'Backup Notification: prod-postgres',
+    priority: 5,
+    tags: JSON.stringify(['portabase', 'error_backup', 'backup', 'critical']),
+    click: null,
+    icon: null,
+    actions: null,
+    metadata: JSON.stringify({
+      source: 'portabase',
+      eventName: 'error_backup',
+      level: 'critical',
+      status: 'error',
+      databaseName: 'prod-postgres',
+      host: 'prod-postgres',
+    }),
+    event: 'message',
+    createdAt: new Date(Date.now() - 300000),
+  },
 ];
 
 export default defineTask({
@@ -210,6 +276,9 @@ export default defineTask({
     console.log('\nTopics seeded:');
     console.log('  - sonarr (5 messages)');
     console.log('  - radarr (4 messages)');
+    console.log('  - prowlarr (1 message)');
+    console.log('  - zerobyte (1 message)');
+    console.log('  - portabase (1 message)');
     console.log('  - system (1 message)');
     console.log('  - test (1 message)');
     console.log('\nSeeding complete!');

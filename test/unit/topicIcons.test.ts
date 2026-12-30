@@ -15,6 +15,8 @@ describe('topicIcons', () => {
   it('returns brand icons for known topics case-insensitively', () => {
     expect(getTopicIcon('Sonarr')).toBe('i-simple-icons-sonarr');
     expect(getTopicIcon('RADARR')).toBe('i-simple-icons-radarr');
+    expect(getTopicIcon('Zerobyte')).toBe('i-lucide-cloud-backup');
+    expect(getTopicIcon('Portabase')).toBe('i-lucide-database-backup');
   });
 
   it('falls back to the default icon for unknown topics', () => {
@@ -26,6 +28,8 @@ describe('topicIcons', () => {
       expect(VALID_SEMANTIC_COLORS.has(color), `topic "${topic}" uses invalid color "${color}"`).toBe(true);
     }
     expect(getTopicColor('Sonarr')).toBe('info');
+    expect(getTopicColor('Zerobyte')).toBe('info');
+    expect(getTopicColor('Portabase')).toBe('secondary');
     expect(getTopicColor('unknown-service')).toBe('primary');
   });
 });

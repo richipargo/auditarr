@@ -55,6 +55,10 @@ export const topicIcons: Record<string, string> = {
   test: 'i-heroicons-beaker',
   ntfy: 'i-simple-icons-ntfy',
 
+  // Backups & databases
+  zerobyte: 'i-lucide-cloud-backup',
+  portabase: 'i-lucide-database-backup',
+
   // Fallback
   default: DEFAULT_TOPIC_ICON,
 };
@@ -107,6 +111,10 @@ export const topicColors: Record<string, TopicColor> = {
   health: 'error',
   test: 'info',
   ntfy: 'primary',
+
+  // Backups & databases
+  zerobyte: 'info',
+  portabase: 'secondary',
 
   // Fallback
   default: DEFAULT_TOPIC_COLOR,

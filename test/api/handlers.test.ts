@@ -40,6 +40,7 @@ describe('API handlers integration', () => {
     holder.db = drizzle(client, { schema });
 
     const [
+      postRoot,
       postTopic,
       getTopic,
       getMessages,
@@ -53,6 +54,7 @@ describe('API handlers integration', () => {
       postWebhook,
       retentionMod,
     ] = await Promise.all([
+      import('../../server/api/index.post').then(m => m.default),
       import('../../server/api/[topic].post').then(m => m.default),
       import('../../server/api/[topic].get').then(m => m.default),
       import('../../server/api/messages.get').then(m => m.default),
@@ -81,6 +83,7 @@ describe('API handlers integration', () => {
     router.get('/api/stream', getStream);
     router.get('/api/export', getExport);
     router.post('/api/webhooks/:source', postWebhook);
+    router.post('/api', postRoot);
     router.post('/api/:topic', postTopic);
     router.get('/api/:topic', getTopic);
     app.use(router);
@@ -255,6 +258,171 @@ describe('API handlers integration', () => {
     expect(radarrMsg.topic).toBe('radarr');
     expect(radarrMsg.metadata?.movieTitle).toBe('Interstellar');
     expect(radarrMsg.metadata?.size).toBe('50.00 GB');
+  });
+
+  it('ingests native Prowlarr Grab and Health webhooks and filters by topic', async () => {
+    const grabRes = await fetch(`${baseUrl}/api/webhooks/prowlarr`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        eventType: 'Grab',
+        source: 'Sonarr',
+        trigger: 'Manual',
+        downloadClient: 'SABnzbd',
+        release: {
+          releaseTitle: 'Severance.S02E01.1080p.WEB-DL',
+          indexer: 'NZBgeek',
+          size: 2147483648,
+          categories: ['TV', 'TV/HD'],
+          indexerFlags: ['Freeleech'],
+        },
+      }),
+    });
+    expect(grabRes.status).toBe(200);
+    const grabMsg = await grabRes.json();
+    expect(grabMsg.topic).toBe('prowlarr');
+    expect(grabMsg.priority).toBe(3);
+    expect(grabMsg.tags).toEqual(['prowlarr', 'grab', 'sonarr', 'freeleech']);
+    expect(grabMsg.metadata?.categories).toEqual(['TV', 'TV/HD']);
+    expect(grabMsg.metadata?.indexerFlags).toEqual(['Freeleech']);
+    expect(grabMsg.metadata?.grabTrigger).toBe('Manual');
+
+    const healthRes = await fetch(`${baseUrl}/api/webhooks/prowlarr`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        eventType: 'Health',
+        level: 'Error',
+        type: 'IndexerLongTermStatusCheck',
+        message: 'Indexer unavailable',
+        wikiUrl: 'https://wiki.servarr.com/prowlarr/system',
+      }),
+    });
+    expect(healthRes.status).toBe(200);
+    const healthMsg = await healthRes.json();
+    expect(healthMsg.topic).toBe('prowlarr');
+    expect(healthMsg.priority).toBe(5);
+    expect(healthMsg.metadata?.healthType).toBe('IndexerLongTermStatusCheck');
+    expect(healthMsg.metadata?.wikiUrl).toBe('https://wiki.servarr.com/prowlarr/system');
+
+    const filtered = await (await fetch(`${baseUrl}/api/messages?topic=prowlarr`)).json();
+    expect(filtered.total).toBe(2);
+  });
+
+  it('ingests native Zerobyte and Portabase webhooks and supports POST /api root JSON publish', async () => {
+    const zbGenericRes = await fetch(`${baseUrl}/api/webhooks/zerobyte`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        title: 'Zerobyte nightly completed successfully',
+        message: 'Volume: appdata\nRepository: b2\nSchedule: nightly\nSize: 4.00 GiB\nSnapshot: snap123',
+      }),
+    });
+    expect(zbGenericRes.status).toBe(200);
+    const zbGeneric = await zbGenericRes.json();
+    expect(zbGeneric.topic).toBe('zerobyte');
+    expect(zbGeneric.priority).toBe(2);
+    expect(zbGeneric.metadata).toMatchObject({
+      volume: 'appdata',
+      repository: 'b2',
+      schedule: 'nightly',
+      size: '4.00 GiB',
+      snapshotId: 'snap123',
+    });
+
+    const zbPostRes = await fetch(`${baseUrl}/api/webhooks/zerobyte`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        phase: 'post',
+        event: 'backup.post',
+        jobId: 'job_42',
+        scheduleId: 'sched_9',
+        sourcePath: 'data',
+        status: 'error',
+        error: 'hook timed out',
+      }),
+    });
+    expect(zbPostRes.status).toBe(200);
+    const zbPost = await zbPostRes.json();
+    expect(zbPost.priority).toBe(5);
+    expect(zbPost.metadata?.backupPhase).toBe('post');
+    expect(zbPost.metadata?.jobId).toBe('job_42');
+
+    const zbFiltered = await (await fetch(`${baseUrl}/api/messages?topic=zerobyte`)).json();
+    expect(zbFiltered.total).toBe(2);
+
+    const pbErrRes = await fetch(`${baseUrl}/api/webhooks/portabase`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        title: 'Backup Notification',
+        message: 'Backup failed',
+        level: 'critical',
+        event: 'error_backup',
+        data: { databaseName: 'prod-pg', host: 'prod-pg', error: 'Connection refused' },
+      }),
+    });
+    expect(pbErrRes.status).toBe(200);
+    const pbErr = await pbErrRes.json();
+    expect(pbErr.topic).toBe('portabase');
+    expect(pbErr.priority).toBe(5);
+    expect(pbErr.metadata?.databaseName).toBe('prod-pg');
+
+    const pbAuditRes = await fetch(`${baseUrl}/api/webhooks/portabase`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        title: 'Audit Alert',
+        message: 'Token revoked',
+        level: 'warning',
+        event: 'audit_alert',
+        data: { actor: 'alice', target: 'backup-token', outcome: 'success' },
+      }),
+    });
+    expect(pbAuditRes.status).toBe(200);
+    const pbAudit = await pbAuditRes.json();
+    expect(pbAudit.metadata?.actor).toBe('alice');
+    expect(pbAudit.metadata?.target).toBe('backup-token');
+
+    const pbFiltered = await (await fetch(`${baseUrl}/api/messages?topic=portabase`)).json();
+    expect(pbFiltered.total).toBe(2);
+
+    // Root ntfy JSON publish (Portabase's built-in ntfy channel)
+    const missingTopicRes = await fetch(`${baseUrl}/api`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: 'No topic here' }),
+    });
+    expect(missingTopicRes.status).toBe(400);
+
+    process.env.AUDITARR_API_TOKEN = 'root-secret';
+    expect((await fetch(`${baseUrl}/api`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ topic: 'portabase', message: 'Unauthorized' }),
+    })).status).toBe(401);
+
+    const rootRes = await fetch(`${baseUrl}/api`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer root-secret',
+      },
+      body: JSON.stringify({
+        topic: 'Portabase',
+        title: 'Backup Notification',
+        message: 'Backup failed\n\nDetails:\n- databaseName: prod-pg',
+        priority: 5,
+        tags: ['floppy_disk', 'rotating_light'],
+      }),
+    });
+    expect(rootRes.status).toBe(200);
+    const rootMsg = await rootRes.json();
+    expect(rootMsg.topic).toBe('portabase');
+    expect(rootMsg.title).toBe('Backup Notification');
+    expect(rootMsg.priority).toBe(5);
+    expect(rootMsg.tags).toEqual(['floppy_disk', 'rotating_light']);
   });
 
   it('filters by priority, minPriority, exact tag (json_each), and exports JSON/CSV', async () => {
