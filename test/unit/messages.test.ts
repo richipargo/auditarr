@@ -36,14 +36,14 @@ describe('toMessageResponse', () => {
       ...mockRow,
       tags: JSON.stringify(['warning', 'server']),
       actions: JSON.stringify([{ action: 'view', label: 'View', url: 'https://example.com/view' }]),
-      metadata: JSON.stringify({ quality: 'WEBDL-1080p', size: '1.34 GB' }),
+      metadata: JSON.stringify({ quality: 'WEBDL-1080p', size: '1.34 GB', imdbId: 'tt0111161' }),
     };
 
     const result = toMessageResponse(rowWithJson);
 
     expect(result.tags).toEqual(['warning', 'server']);
     expect(result.actions).toEqual([{ action: 'view', label: 'View', url: 'https://example.com/view' }]);
-    expect(result.metadata).toEqual({ quality: 'WEBDL-1080p', size: '1.34 GB' });
+    expect(result.metadata).toEqual({ quality: 'WEBDL-1080p', size: '1.34 GB', imdbId: 'tt0111161' });
   });
 
   it('returns undefined for null JSON fields', () => {
@@ -113,12 +113,12 @@ describe('toMessageResponseList', () => {
     const results = toMessageResponseList(rows);
 
     expect(results).toHaveLength(2);
-    expect(results[0].id).toBe('1');
-    expect(results[0].topic).toBe('sonarr');
-    expect(results[1].id).toBe('2');
-    expect(results[1].topic).toBe('radarr');
-    expect(results[1].title).toBe('Movie Grabbed');
-    expect(results[1].tags).toEqual(['movie']);
+    expect(results[0]?.id).toBe('1');
+    expect(results[0]?.topic).toBe('sonarr');
+    expect(results[1]?.id).toBe('2');
+    expect(results[1]?.topic).toBe('radarr');
+    expect(results[1]?.title).toBe('Movie Grabbed');
+    expect(results[1]?.tags).toEqual(['movie']);
   });
 
   it('produces results that pass messagesArraySchema validation', () => {
@@ -143,8 +143,8 @@ describe('toMessageResponseList', () => {
     const validated = messagesArraySchema.parse(results);
 
     expect(validated).toHaveLength(1);
-    expect(validated[0].id).toBe('1');
-    expect(validated[0].topic).toBe('test');
-    expect(validated[0].tags).toEqual(['tag1', 'tag2']);
+    expect(validated[0]?.id).toBe('1');
+    expect(validated[0]?.topic).toBe('test');
+    expect(validated[0]?.tags).toEqual(['tag1', 'tag2']);
   });
 });

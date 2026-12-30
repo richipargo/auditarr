@@ -2,340 +2,96 @@
 
 ## Project Overview
 
-AuditArr is a message audit trail application built with **Nuxt 4** and **@nuxt/ui v4** that implements the ntfy.sh API for receiving notifications. It allows posting messages to topics (compatible with Sonarr, Radarr, and other *arr applications) and viewing them with filtering capabilities. Messages are persisted in a SQLite database with full support for ntfy.sh message metadata (title, priority, tags, actions, etc.).
+AuditArr is a message audit trail application built with **Nuxt 4** and **@nuxt/ui v4** that implements an ntfy.sh-compatible API for receiving notifications from Sonarr, Radarr, and other *arr applications. Messages are persisted in SQLite via **@nuxthub/core**, **Drizzle ORM**, and **@libsql/client** with Zod v4 runtime validation.
 
 ## Technology Stack
 
-- **Nuxt 4** - Full-stack Vue framework
-- **@nuxt/ui v4** - UI component library (125+ components, built on Reka UI & Tailwind CSS v4)
-- **Vue 3** - Progressive JavaScript framework with Composition API
+- **Nuxt 4** - Full-stack Vue framework (`app/` directory structure)
+- **@nuxt/ui v4** - UI component library (built on Reka UI & Tailwind CSS v4)
+- **@nuxthub/core** - Local SQLite database management (`hub: { db: 'sqlite', dir: 'data' }`)
 - **Drizzle ORM** - Type-safe database toolkit
-- **better-sqlite3** - Fast SQLite driver
-- **Zod** - Runtime type validation for API responses
-- **TypeScript** - Full type safety throughout
-- **Tailwind CSS v4** - Utility-first CSS framework
+- **@libsql/client** - SQLite/libSQL driver (local DB stored at `data/db/sqlite.db`)
+- **Zod v4** - Runtime validation and shared TypeScript types
+- **Vitest** - Unit, API integration, and Nuxt component test runner
 
 ## Development Commands
 
 ```bash
-# Start development server on http://localhost:3000
-npm run dev
-
-# Build for production
-npm run build
-
-# Preview production build
-npm run preview
-
-# Run all tests
-npm test
-
-# Run tests in watch mode
-npm run test:watch
-
-# Run tests with coverage
-npm run test:coverage
-
-# Run only unit tests
-npm run test:unit
-
-# Run only Nuxt/integration tests
-npm run test:nuxt
-
-# Database commands (Drizzle ORM)
-npm run db:generate      # Generate migrations from schema
-npm run db:migrate       # Run migrations
-npm run db:push          # Push schema changes directly (dev only)
-npm run db:studio        # Open Drizzle Studio (visual database browser)
-npm run db:seed          # Seed database with example Sonarr/Radarr messages
-npm run db:seed:random   # Generate random test data using drizzle-seed
+npm run dev              # Start development server on http://localhost:3000
+npm run build            # Build for production
+npm run preview          # Preview production build
+npm run lint             # Run ESLint (enforces semicolons)
+npm run lint:fix         # Auto-fix ESLint issues
+npm run typecheck        # Run nuxt typecheck
+npm test                 # Run all Vitest projects (unit, api, nuxt)
+npm run test:watch       # Run tests in watch mode
+npm run test:coverage    # Run tests with V8 coverage
+npm run test:unit        # Run pure unit tests (test/unit/)
+npm run test:api         # Run API integration tests (test/api/)
+npm run test:nuxt        # Run Nuxt component tests (test/nuxt/)
+npm run db:generate      # Run `nuxt db generate` (never write migrations manually)
+npm run db:migrate       # Run `nuxt db migrate`
+npm run db:seed          # Run `nuxt task run db:seed` (server/tasks/seed.ts)
 ```
+
+Note: set `NUXT_TELEMETRY_DISABLED=1` in non-interactive shells if `nuxt prepare` has not run yet.
 
 ## Docker Deployment
 
-See [DOCKER.md](./DOCKER.md) for detailed deployment guide.
-
-```bash
-# Quick start with Docker Compose
-docker-compose up -d
-
-# Build and run manually
-docker build -t auditarr .
-docker run -d -p 3000:3000 -v $(pwd)/data:/data auditarr
-```
-
-**Database Path:**
-- Default development: `./data/auditarr.db`
-- Docker container: `/data/auditarr.db` (mounted volume)
-- Configurable via `DB_PATH` environment variable
+- `Dockerfile` uses a multi-stage `node:22-bookworm` build with `WORKDIR /app`.
+- NuxtHub resolves `hub: { db: 'sqlite', dir: 'data' }` to `<rootDir>/data/db/sqlite.db` (`/app/data/db/sqlite.db` in Docker).
+- `docker-compose.yml` mounts `./data:/app/data` and `entrypoint.sh` creates/chowns `/app/data/db`, runs `gosu node npx nuxt db migrate`, then execs `gosu node node .output/server/index.mjs`.
+- Dev-only modules are loaded only when installed (`@nuxt/eslint` is loaded whenever installed so `nuxt prepare` generates `.nuxt/eslint.config.mjs`; `@nuxt/a11y` and `@nuxt/test-utils/module` are also skipped when `NODE_ENV=production`).
+- `drizzle-orm`, `@libsql/client`, `consola`, `@iconify-json/lucide`, and `@iconify-json/simple-icons` are runtime `dependencies`.
 
 ## Architecture
 
-### Nuxt 4 Structure
+### Database (`server/db/`)
 
-**Important:** Nuxt 4 uses the `app/` directory for application code:
-- `app/app.vue` - Root application component with layout
-- `app/pages/` - File-based routing (not root-level `pages/`)
-- `app/pages/index.vue` - Landing page (/)
-- `app/pages/messages.vue` - Audit trail interface (/messages)
-- `server/` - Server-side code (API, database, utilities)
-- `assets/css/main.css` - Required for Tailwind CSS v4 imports
+- Schema: `server/db/schema.sqlite.ts` (`messages` table with autoincrement integer `id`, `topic`, `message`, `title`, `priority`, `tags`, `click`, `icon`, `actions`, `metadata`, `event`, integer timestamp `createdAt`, plus topic/createdAt/priority indexes).
+- Migrations: `server/db/migrations/sqlite/` (managed exclusively via `npx nuxt db generate` and `npx nuxt db migrate`).
+- Do **not** create a manual `drizzle.config.ts`; NuxtHub generates `.nuxt/hub/db/drizzle.config.ts`.
+- Access the DB with `import { db, schema } from '@nuxthub/db'`.
+- Seed task: `server/tasks/seed.ts` (Nitro task `db:seed`).
 
-### Type Validation Layer
+### Validation & Utilities (`server/schemas/`, `server/utils/`)
 
-**Zod Schemas (server/schemas/message.ts):**
-- `actionSchema` - ntfy.sh action button schema
-- `messageMetadataSchema` - Incoming message metadata validation
-- `messageResponseSchema` - API response validation
-- `messagesArraySchema` - Array of messages validation
-- `topicsArraySchema` - Array of topics validation
-- `messageFiltersSchema` - Query parameter validation
-- All schemas export TypeScript types via `z.infer<>`
+- `server/schemas/message.ts` exports `actionSchema`, `richMetadataSchema` (including poster/fanart and IMDb/TMDb/TVDb/Trakt fields), `messageMetadataSchema`, `messageResponseSchema`, `messagesArraySchema`, `messagesPageSchema`, `topicsArraySchema`, `messageFiltersSchema`, `topicMessagesQuerySchema`, and inferred TS types.
+- `server/utils/messages.ts` converts DB rows to `MessageResponse` (integer `id` -> string, `createdAt` -> ISO `time`, JSON fields parsed safely).
+- `server/utils/ntfy.ts` handles topic normalization, strict priority parsing, case-insensitive headers/query params/JSON bodies, inclusive UTC date range bounds, and optional bearer/`?auth=` token verification (`AUDITARR_API_TOKEN` / `NUXT_API_TOKEN`).
 
-**Runtime Validation:**
-- All API endpoints validate inputs with Zod schemas
-- All API responses validated before returning to client
-- Database functions return strongly-typed objects
-- Catches type errors at runtime, not just compile time
+### API Endpoints (`server/api/`)
 
-**Frontend Type Safety:**
-- `app/utils/api.ts` - Typed API fetch functions with Zod validation
-- `app/composables/useMessages.ts` - Typed composables for state management
-- All UI components use `MessageResponse` types
-- Full type safety from database to UI
+All handlers import H3 helpers explicitly from `'h3'` so they can run directly in Node-environment API integration tests.
 
-### Database
+- **`POST /api/[topic]`** - ntfy.sh-compatible ingestion:
+  - Optional auth check (`401` when `AUDITARR_API_TOKEN` / `NUXT_API_TOKEN` is set and missing/invalid).
+  - Normalizes topic to lowercase (`400` if invalid); enforces 1 MB body cap (`413`).
+  - Accepts raw text body, query params (case-insensitive), or `application/json` payloads.
+  - Validates with Zod (`400` on validation/JSON errors, `500` only on unexpected errors).
+  - Inserts via `.returning()` and returns the persisted `MessageResponse` JSON object (not `"OK"`).
+- **`GET /api/[topic]`** - Returns `MessageResponse[]` for a normalized topic ordered by `createdAt DESC, id DESC`, accepting `limit` (1-500, default 100) and `offset` (>= 0).
+- **`GET /api/topics`** - Returns sorted unique topic names (`string[]`).
+- **`GET /api/messages`** - Returns `MessagesPage` (`{ messages, total, limit, offset, highPriorityCount, recentCount }`):
+  - Filters: `topic` (case-insensitive; `'all'` disables filter), `search`, `startDate`, `endDate` (date-only `YYYY-MM-DD` expands to `00:00:00.000Z` / `23:59:59.999Z`), `limit` (1-500, default 50), `offset` (>= 0).
+  - `highPriorityCount` and `recentCount` are SQL-aggregated across all rows matching the active filters.
 
-- **Database Dialect**: The database dialect is set in the `nuxt.config.ts` file, within the `hub.db` option or `hub.db.dialect` property.
-- **Drizzle Config**: Don't generate the `drizzle.config.ts` file manually, it is generated automatically by NuxtHub.
-- **Generate Migrations**: Use `npx nuxt db generate` to automatically generate database migrations from schema changes
-- **Never Write Manual Migrations**: Do not manually create SQL migration files in the `server/db/migrations/` directory
-- **Workflow**:
-  1. Create or modify the database schema in `server/db/schema.ts` or any other schema file in the `server/db/schema/` directory
-  2. Run `npx nuxt db generate` to generate the migration
-  3. Run `npx nuxt db migrate` to apply the migration to the database, or run `npx nuxt dev` to apply the migration during development
-- **Access the database**: Use the `db` instance from `@nuxthub/db` (or `hub:db` for backwards compatibility) to query the database, it is a Drizzle ORM instance.
+### Frontend (`app/`)
 
-### API Endpoints (server/api/)
+- `app/app.vue` uses `UHeader` with `#title` (brand link) and `#body` (mobile navigation), plus `UMain` and `UColorModeButton`.
+- `app/utils/topicIcons.ts` maps topics to `simple-icons`/`heroicons`/`lucide` icons and strictly semantic Nuxt UI v4 colors (`primary`, `secondary`, `success`, `info`, `warning`, `error`, `neutral`).
+- `app/components/MessageTable.vue` uses typed `TableColumn<MessageResponse>[]` with `UTable`, semantic priority dots, and shows title + truncated preview (or truncated body once when untitled).
+- `app/components/MessageModal.vue` uses `UModal` (`#content`), semantic colors, rich media metadata (including `customFormatScore: 0` and partial season/episode formatting), working image error filtering, external links (IMDb/TMDb/TVDb/Trakt), and interactive `http` action execution with toast feedback.
+- `app/utils/api.ts` and `app/composables/useMessages.ts` handle Zod-validated API fetches with out-of-order response guarding.
+- `app/pages/messages.vue` provides debounced search, filters, error alert with retry, SQL-aggregated stats, and `UPagination`.
 
-Implements ntfy.sh-compatible API for receiving notifications from Sonarr, Radarr, and other services.
+### Testing Strategy (`vitest.config.ts`)
 
-- **POST /api/[topic]** - Publishes a message to a topic (ntfy.sh compatible)
-  - Body: Message text (raw)
-  - Headers (all optional, follows ntfy.sh format):
-    - `X-Title` / `Title` / `t` / `ti` - Message title
-    - `X-Priority` / `Priority` / `p` / `prio` - Priority 1-5 or named (min/low/default/high/urgent)
-    - `X-Tags` / `Tags` / `tag` / `ta` - Comma-separated tags
-    - `X-Click` / `Click` - Click-through URL
-    - `X-Icon` / `Icon` - Icon image URL
-    - `X-Actions` / `Actions` - JSON array of action buttons
-  - Returns: "OK" on success
+1. **`unit`** (`test/unit/**/*.{test,spec}.ts`, Node env) - Pure utilities (`messages`, `ntfy`, `topicIcons`).
+2. **`api`** (`test/api/**/*.{test,spec}.ts`, Node env) - Real HTTP handler integration tests over an in-memory libSQL database loaded with `server/db/migrations/sqlite/*.sql`.
+3. **`nuxt`** (`test/nuxt/**/*.{test,spec}.ts`, Nuxt env) - Component tests (`MessageTable`, `MessageModal`).
 
-- **GET /api/[topic]** - Returns messages for a specific topic (limit 100, ordered by newest first)
-  - Returns full message objects with all ntfy.sh metadata
+### Code Style
 
-- **GET /api/topics** - Returns array of all unique topic names
-
-- **GET /api/messages** - Returns filtered messages with query params:
-  - `topic` - Filter by topic (use 'all' for no filter)
-  - `search` - Search in message content, topic name, or title
-  - `startDate` - Filter by creation date (>=)
-  - `endDate` - Filter by creation date (<=)
-  - Returns messages with all metadata fields
-
-All endpoints use async/await with Drizzle ORM queries.
-
-### Frontend Structure (Nuxt UI v4)
-
-**app/app.vue** - Root layout
-- Uses `UHeader` with logo and navigation
-- `UColorModeButton` for dark mode toggle
-- `UMain` wrapper for content
-
-**app/pages/index.vue** - Landing page
-- Feature highlights
-- Quick start guide
-- Documentation links
-
-**app/pages/messages.vue** - Audit trail interface
-- **Table View** - Compact list using `UTable` component
-  - Priority indicator (colored dot + label)
-  - Topic badges
-  - Title/preview
-  - Relative timestamps
-  - Tag preview (first 2 + counter)
-  - Click any row to view details
-
-- **Detail Modal** - Full message view using `UModal`
-  - Opens on row click
-  - Displays all metadata
-  - **Image extraction** - Automatically detects and displays images from:
-    - Icon URLs (`message.icon`)
-    - Image URLs in message content (.jpg, .jpeg, .png, .gif, .webp, .svg)
-  - All tags, actions, and links
-  - Grid layout for multiple images
-
-- **Filters Card**
-  - Topic dropdown (`USelect`)
-  - Full-text search (`UInput`)
-  - Date range filters
-  - Clear all button
-
-- **Stats Dashboard**
-  - Total messages
-  - Topic count
-  - High priority count
-  - Last 24h activity
-
-### Nuxt UI v4 Components Used
-
-**Important:** Nuxt UI v4 has different APIs than v3:
-
-- **UTable** - Data table (built on TanStack Table)
-  - Prop: `:data` (not `:rows`)
-  - Columns: `accessorKey` and `header` (not `key` and `label`)
-  - Slots: `#columnName-cell` (not `#columnName-data`)
-  - Row data: Access via `row.original.fieldName`
-  - Events: `@select="(e, row) => handler(row)"`
-
-- **UModal** - Modal dialog
-  - Requires `#content` template slot wrapper
-  - Structure: `<UModal><template #content>...</template></UModal>`
-  - Use `v-model` for open/closed state
-
-- **USelect** - Dropdown selection
-  - Prop: `:items` (not `:options`)
-  - **Cannot use empty string values** - use 'all' or similar for "All" option
-  - Items format: `[{ label: 'Text', value: 'val' }]`
-
-- **UFormField** - Form field wrapper (was `UFormGroup` in v3)
-  - Wraps inputs with labels
-  - Props: `label`, `name`
-
-- **Other Components:**
-  - `UContainer` - Responsive container
-  - `UCard` - Card with header/body slots
-  - `UButton` - Buttons with variants
-  - `UBadge` - Status indicators
-  - `UInput` - Text inputs
-  - `UIcon` - Heroicons integration
-  - `UAvatar` - Profile images
-  - `UHeader`, `UMain` - Layout components
-  - `UColorModeButton` - Dark mode toggle
-
-### Testing Strategy (vitest.config.ts)
-
-Three separate test projects:
-
-1. **unit** - Node environment for pure unit tests (test/unit/)
-2. **api** - Nuxt environment for API endpoint tests (test/api/)
-3. **nuxt** - Nuxt environment for component/integration tests (test/nuxt/)
-
-Tests directly import and test database functions rather than making HTTP calls.
-
-## Key Modules
-
-- **@nuxt/ui v4.4.0** - UI component library with 125+ components
-- **nuxt v4.3.1** - Full-stack Vue framework
-- **vue v3.5.28** - Progressive JavaScript framework
-- **@nuxt/a11y** - Accessibility features
-- **@nuxt/eslint** - Linting configuration
-- **drizzle-orm v0.45.1** - Type-safe ORM with full TypeScript support
-- **better-sqlite3 v11.8.1** - Fast synchronous SQLite3 driver
-- **drizzle-kit v0.31.9** - Migration and schema management tools
-- **drizzle-seed v0.3.1** - Database seeding utility for generating test data
-- **tailwindcss v4.1.18** - Utility-first CSS framework
-- **vitest** - Test framework with Nuxt integration
-- **tsx** - TypeScript execution for seed scripts
-
-## Development Notes
-
-### Nuxt 4 Conventions
-- All app code goes in `app/` directory (pages, components, layouts)
-- Pages in `app/pages/` not root-level `pages/`
-- Auto-imports for composables (ref, computed, watch, onMounted, etc.)
-- Auto-imports for Nuxt UI components (no need to import)
-- `$fetch` for API calls
-- `useSeoMeta` for SEO
-
-### Nuxt UI v4 Breaking Changes
-- `UFormGroup` → `UFormField`
-- `USelectMenu` → `USelect` (with `:items` prop)
-- UTable uses `data`, `accessorKey`, and TanStack Table API
-- UModal requires `#content` template slot
-- **Empty string values not allowed in USelect** - use meaningful defaults like 'all'
-
-### Database
-- **Drizzle ORM** provides type-safe queries and automatic TypeScript inference
-- All database operations are async/Promise-based (no callbacks)
-- Message IDs are generated as: `${Date.now()}-${randomString}`
-- Tags and actions are stored as JSON strings and parsed when retrieved
-- Priority levels: 1 (min), 2 (low), 3 (default), 4 (high), 5 (urgent/max)
-- WAL mode enabled for better concurrency
-
-### API
-- API handlers use `defineEventHandler` from Nuxt's H3 server
-- Route parameters: `getRouterParam(event, 'topic')`
-- Query parameters: `getQuery(event)`
-- Request headers: `getHeaders(event)`
-
-### Styling
-- **Required:** `assets/css/main.css` with `@import "tailwindcss";`
-- Tailwind CSS v4 syntax
-- Dark mode support built-in
-- All components are dark mode compatible
-
-### Development Workflow
-- Use `npm run db:studio` to visually browse database
-- Use `npm run db:push` in development to sync schema changes
-- Generate migrations with `npm run db:generate` before production
-- Seed data available in `server/db/seed.ts` (realistic examples)
-- Alternative: `npm run db:seed:random` for bulk test data
-
-## ntfy.sh Compatibility
-
-The API is designed to be compatible with ntfy.sh, allowing services like Sonarr and Radarr to send notifications directly. Configure them to POST to `http://your-server/api/{topic}` with optional headers for enhanced notifications.
-
-Example curl commands:
-```bash
-# Simple message
-curl -d "Test message" http://localhost:3000/api/test
-
-# Message with metadata (ntfy.sh style)
-curl -H "Title: Server Alert" \
-     -H "Priority: urgent" \
-     -H "Tags: warning,server" \
-     -d "Server is running low on disk space" \
-     http://localhost:3000/api/alerts
-```
-
-## UI Features
-
-### Message List (Table View)
-- Sortable columns
-- Priority color indicators
-- Topic-specific colors and icons
-- Relative timestamps (2h ago, Just now)
-- Tag previews
-- Responsive design
-
-### Message Details (Modal View)
-- Full message text
-- Automatic image detection and display
-- Complete metadata (ID, topic, priority, timestamp)
-- All tags displayed
-- Action buttons (click-through links)
-- Dark mode support
-
-### Filtering
-- Topic selection dropdown
-- Full-text search
-- Date range filtering
-- Clear all filters button
-- Real-time filtering (no page reload)
-
-### Statistics
-- Total message count
-- Unique topics count
-- High priority messages (4-5)
-- Messages in last 24 hours
+- ESLint enforces semicolons (`semi: ['error', 'always']`).
+- Never use raw Tailwind color names in Nuxt UI component `:color` props; use the 7 semantic colors.

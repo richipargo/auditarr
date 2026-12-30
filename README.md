@@ -1,22 +1,23 @@
 # AuditArr
 
-> Persistent notification audit trail for your *arr applications. Inspired by ntfy.sh but with SQLite persistence.
+> Persistent notification audit trail for your *arr applications. Inspired by ntfy.sh with SQLite persistence.
 
 ---
 
-[![Docker Build & Publish](https://github.com/YOUR_USERNAME/auditarr/actions/workflows/docker.yml/badge.svg)](https://github.com/YOUR_USERNAME/auditarr/actions/workflows/docker.yml)
-[![GitHub Container Registry](https://img.shields.io/badge/ghcr-available-blue)](https://github.com/YOUR_USERNAME/auditarr/pkgs/container/auditarr)
+[![CI](https://github.com/richipargo/auditarr/actions/workflows/ci.yml/badge.svg)](https://github.com/richipargo/auditarr/actions/workflows/ci.yml)
+[![Docker Build & Publish](https://github.com/richipargo/auditarr/actions/workflows/docker.yml/badge.svg)](https://github.com/richipargo/auditarr/actions/workflows/docker.yml)
+[![GitHub Container Registry](https://img.shields.io/badge/ghcr-available-blue)](https://github.com/richipargo/auditarr/pkgs/container/auditarr)
 
 ---
 
 ## Features
 
-- ✅ **ntfy.sh compatible API** - Drop-in replacement for existing ntfy.sh integrations
-- ✅ **Persistent SQLite storage** - All messages stored in SQLite database, never lose history
-- ✅ **Multi-platform Docker** - amd64 & arm64 images automatically built and published
-- ✅ **Search & Filter** - Full-text search, filter by topic, priority, tags, or date range
-- ✅ **Type-safe** - Full TypeScript support with Zod runtime validation
-- ✅ **Sonarr/Radarr ready** - Pre-configured for media server notifications
+- **ntfy.sh-compatible ingestion** - Accepts headers, query parameters (including Sonarr's built-in ntfy provider), and JSON request bodies
+- **Persistent SQLite storage** - Powered by NuxtHub (`@nuxthub/core`), Drizzle ORM, and `@libsql/client`
+- **Multi-platform Docker** - `amd64` and `arm64` images automatically built and published
+- **Search, filter & pagination** - Filter by topic, full-text search, inclusive date ranges, and SQL-aggregated statistics
+- **Type-safe end-to-end** - TypeScript and Zod v4 runtime validation from database to UI
+- **Sonarr/Radarr ready** - Parses rich media metadata, poster/fanart URLs, and IMDb/TMDb/TVDb/Trakt links
 
 ---
 
@@ -26,7 +27,7 @@
 
 ```bash
 # Clone and start
-docker-compose up -d
+docker compose up -d
 
 # Access at http://localhost:3000
 ```
@@ -40,9 +41,9 @@ npm install
 # Start development server
 npm run dev
 
-# Build for production
+# Build and preview production build
 npm run build
-npm run start
+npm run preview
 ```
 
 ---
@@ -53,9 +54,11 @@ The project automatically builds and publishes Docker images to GitHub Container
 
 ### Image Tags
 
-- `ghcr.io/YOUR_USERNAME/auditarr:latest` - Latest main branch
-- `ghcr.io/YOUR_USERNAME/auditarr:v1.0.0` - Version tag
-- `ghcr.io/YOUR_USERNAME/auditarr:main` - Branch name
+- `ghcr.io/richipargo/auditarr:latest` - Latest main branch
+- `ghcr.io/richipargo/auditarr:v1.0.0` - Version tag
+- `ghcr.io/richipargo/auditarr:main` - Branch name
+
+NuxtHub stores the SQLite database at `/app/data/db/sqlite.db` inside the container, so mount your persistent volume at `/app/data`.
 
 ### Example: Deploy with Docker
 
@@ -64,28 +67,28 @@ The project automatically builds and publishes Docker images to GitHub Container
 docker run -d \
   --name auditarr \
   -p 3000:3000 \
-  -v $(pwd)/data:/data \
-  ghcr.io/YOUR_USERNAME/auditarr:latest
+  -v $(pwd)/data:/app/data \
+  ghcr.io/richipargo/auditarr:latest
 ```
 
 ### Example: Deploy with Docker Compose
 
 ```yaml
-version: '3.8'
 services:
   auditarr:
-    image: ghcr.io/YOUR_USERNAME/auditarr:latest
+    image: ghcr.io/richipargo/auditarr:latest
     container_name: auditarr
     restart: unless-stopped
     ports:
       - "3000:3000"
     volumes:
-      - ./data:/data
+      - ./data:/app/data
     environment:
       - NODE_ENV=production
       - HOST=0.0.0.0
       - PORT=3000
-      - DB_PATH=/data/auditarr.db
+      # Optional token protecting POST /api/{topic}
+      # - AUDITARR_API_TOKEN=change-me
 ```
 
 ---
@@ -98,17 +101,24 @@ services:
 # Basic message
 curl -d "Server backup completed" http://localhost:3000/api/backup
 
-# With metadata
+# With ntfy.sh headers
 curl -X POST http://localhost:3000/api/sonarr \
   -H "X-Title: Episode Downloaded" \
   -H "X-Priority: 5" \
   -H "X-Tags: sonarr,download,tv" \
   -d "Young Sheldon S06E05 has been downloaded"
+
+# With JSON body
+curl -X POST http://localhost:3000/api/radarr \
+  -H "Content-Type: application/json" \
+  -d '{"title":"Movie Downloaded","message":"Inception (2010)","priority":4,"tags":["movie","4k"]}'
 ```
+
+If `AUDITARR_API_TOKEN` (or `NUXT_API_TOKEN`) is configured, include either `-H "Authorization: Bearer <token>"` or `?auth=<token>` on `POST /api/{topic}`.
 
 ### Configure Sonarr/Radarr
 
-1. Go to **Settings → Connect**
+1. Go to **Settings -> Connect**
 2. Add **ntfy** notification
 3. Set URL to: `http://your-auditarr-server:3000/api/sonarr` (or `radarr`)
 4. Test and save
@@ -119,26 +129,42 @@ curl -X POST http://localhost:3000/api/sonarr \
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| POST | `/api/{topic}` | Publish message to topic |
-| GET | `/api/{topic}` | Get messages for topic |
-| GET | `/api/topics` | List all topics |
-| GET | `/api/messages` | Get all messages (with filters) |
+| `POST` | `/api/{topic}` | Publish a message to a topic (normalizes topic to lowercase; returns the persisted message JSON) |
+| `GET` | `/api/{topic}` | Get messages for a topic (`limit` 1-500 default `100`, `offset` >= 0) |
+| `GET` | `/api/topics` | List all unique topic names |
+| `GET` | `/api/messages` | Get filtered, paginated messages and SQL-aggregated stats |
 
-### Supported Headers (ntfy.sh compatible)
+### Supported Headers / Query Parameters / JSON Keys (ntfy.sh compatible)
 
-- `X-Title` / `Title` - Message title
-- `X-Priority` / `Priority` - Priority (1-5 or: min, low, default, high, urgent/max)
-- `X-Tags` / `Tags` - Comma-separated tags
+- `X-Title` / `Title` / `t` / `ti` - Message title
+- `X-Priority` / `Priority` / `p` / `prio` - Priority `1`-`5` or named (`min`, `low`, `default`, `high`, `urgent`/`max`)
+- `X-Tags` / `Tags` / `tag` / `ta` - Comma-separated tags (or JSON array)
 - `X-Click` / `Click` - URL to open when message is clicked
 - `X-Icon` / `Icon` - Icon URL
-- `X-Actions` / `Actions` - JSON array of action buttons
+- `X-Actions` / `Actions` / `action` - JSON array of action buttons (`view` and `http`)
+- Media metadata headers such as `X-Quality`, `X-Size`, `X-Release-Group`, `X-Indexer`, `X-Download-Client`, `X-Series-Name`, `X-Episode-Title`, `X-Episode-Number`, `X-Season-Number`, `X-Movie-Title`, `X-Movie-Year`, `X-Custom-Format-Score`, `X-File-Name`, `X-Poster`, `X-Fanart`, `X-IMDb-ID`, `X-TMDb-ID`, `X-TVDb-ID`, `X-Trakt-ID`
 
-### Query Parameters for `/api/messages`
+### `GET /api/messages` Query Parameters & Response
 
-- `topic` - Filter by topic name
-- `search` - Full-text search
-- `startDate` - ISO date string (inclusive)
-- `endDate` - ISO date string (inclusive)
+Query params:
+- `topic` - Filter by topic name (case-insensitive; `'all'` disables topic filter)
+- `search` - Search in message content, topic, or title
+- `startDate` - ISO date/datetime string (inclusive; date-only `YYYY-MM-DD` starts at `00:00:00.000Z`)
+- `endDate` - ISO date/datetime string (inclusive; date-only `YYYY-MM-DD` ends at `23:59:59.999Z`)
+- `limit` - Page size (`1`-`500`, default `50`)
+- `offset` - Row offset (`>= 0`, default `0`)
+
+Response shape:
+```json
+{
+  "messages": [],
+  "total": 0,
+  "limit": 50,
+  "offset": 0,
+  "highPriorityCount": 0,
+  "recentCount": 0
+}
+```
 
 ---
 
@@ -151,22 +177,25 @@ curl -X POST http://localhost:3000/api/sonarr \
 | `HOST` | `0.0.0.0` | Server host binding |
 | `PORT` | `3000` | Server port |
 | `NODE_ENV` | `production` | Node.js environment |
-| `DB_PATH` | `/data/auditarr.db` | SQLite database path |
+| `AUDITARR_API_TOKEN` | _(unset)_ | Optional token protecting `POST /api/{topic}` (`NUXT_API_TOKEN` also supported) |
 
-### Database Management
+### Database & Quality Commands
 
 ```bash
-# Seed with example data (Sonarr/Radarr examples)
-npm run db:seed
+# Generate SQLite migrations from server/db/schema.sqlite.ts
+npm run db:generate
 
-# Seed with random data
-npm run db:seed:random
-
-# Run migrations
+# Apply SQLite migrations
 npm run db:migrate
 
-# Open Drizzle Studio (dev only)
-npm run db:studio
+# Seed with example Sonarr/Radarr notifications
+npm run db:seed
+
+# Run lint, typecheck, tests, and build
+npm run lint
+npm run typecheck
+npm test
+npm run build
 ```
 
 ---
@@ -177,41 +206,37 @@ npm run db:studio
 auditarr/
 ├── app/
 │   ├── components/       # Vue components (MessageTable, MessageModal)
-│   ├── composables/       # State management (useMessages)
-│   ├── pages/             # Pages (index, messages)
-│   └── utils/             # API utilities
+│   ├── composables/      # State management (useMessages, useMessageModal)
+│   ├── pages/            # Pages (index, messages)
+│   └── utils/            # Typed API wrapper and topic icon/color mappings
 ├── server/
-│   ├── api/              # API endpoints
-│   ├── db/               # Database (schema, migrations)
-│   ├── schemas/          # Zod validation schemas
-│   └── utils/            # Database utilities
+│   ├── api/              # H3 API endpoints
+│   ├── db/               # SQLite schema and NuxtHub migrations
+│   ├── schemas/          # Zod v4 validation schemas
+│   ├── tasks/            # Nitro seed task
+│   └── utils/            # ntfy parsing/auth and DB-to-DTO mappers
+├── test/
+│   ├── api/              # Integration tests against in-memory libSQL
+│   ├── nuxt/             # Component tests
+│   └── unit/             # Pure unit tests
 ├── .github/workflows/
-│   └── docker.yml        # Docker build & publish
+│   ├── ci.yml            # Lint, typecheck, test & build
+│   └── docker.yml        # Multi-arch Docker build & publish
 ├── Dockerfile            # Multi-stage Docker build
-├── docker-compose.yml    # Local development
-└── entrypoint.sh         # Permission handling
+├── docker-compose.yml    # Local Docker deployment
+└── entrypoint.sh         # Volume permissions & migration runner
 ```
 
 ---
 
 ## Tech Stack
 
-- **Framework**: [Nuxt 4](https://nuxt.com)
-- **UI**: [Nuxt UI](https://ui.nuxt.com) + [Tailwind CSS](https://tailwindcss.com)
-- **Database**: [SQLite](https://sqlite.org) + [Drizzle ORM](https://orm.drizzle.team)
-- **Validation**: [Zod](https://zod.dev)
-- **Testing**: [Vitest](https://vitest.dev)
+- **Framework**: [Nuxt 4](https://nuxt.com) + [NuxtHub Core](https://hub.nuxt.com)
+- **UI**: [Nuxt UI v4](https://ui.nuxt.com) + [Tailwind CSS v4](https://tailwindcss.com)
+- **Database**: SQLite via [`@libsql/client`](https://github.com/tursodatabase/libsql-client-ts) + [Drizzle ORM](https://orm.drizzle.team)
+- **Validation**: [Zod v4](https://zod.dev)
+- **Testing**: [Vitest](https://vitest.dev) + `@nuxt/test-utils`
 - **Deployment**: Docker + GitHub Container Registry
-
----
-
-## Contributing
-
-1. Fork the repository
-2. Create a feature branch
-3. Commit your changes
-4. Push to the branch
-5. Open a pull request
 
 ---
 

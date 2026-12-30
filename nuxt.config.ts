@@ -1,10 +1,15 @@
+import { existsSync } from 'node:fs';
+
+const isProd = process.env.NODE_ENV === 'production';
+const hasPackage = (pkg: string) =>
+  existsSync(new URL(`./node_modules/${pkg}/package.json`, import.meta.url));
+
 // https://nuxt.com/docs/api/configuration/nuxt-config
 export default defineNuxtConfig({
   modules: [
-    '@nuxt/a11y',
-    '@nuxt/eslint',
-    // '@nuxt/test-utils',
-    '@nuxt/test-utils/module',
+    ...(hasPackage('@nuxt/eslint') ? ['@nuxt/eslint'] : []),
+    ...(!isProd && hasPackage('@nuxt/a11y') ? ['@nuxt/a11y'] : []),
+    ...(!isProd && hasPackage('@nuxt/test-utils') ? ['@nuxt/test-utils/module'] : []),
     '@nuxt/ui',
     '@nuxthub/core',
   ],
@@ -19,7 +24,7 @@ export default defineNuxtConfig({
   },
   css: ['~/assets/css/main.css'],
   runtimeConfig: {
-    dbPath: 'data/auditarr.db',
+    apiToken: '',
   },
   icon: {
     serverBundle: {
@@ -27,7 +32,7 @@ export default defineNuxtConfig({
     },
     clientBundle: {
       scan: true,
-      sizeLimit: 512,
+      sizeLimitKb: 512,
     },
   },
   compatibilityDate: '2025-07-15',

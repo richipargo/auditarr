@@ -2,7 +2,7 @@
   "version": "6",
   "dialect": "sqlite",
   "id": "4935697a-db15-4b84-bc41-eec7cbfbf866",
-  "prevId": "dde3306f-f173-4c88-81c5-52050b06bfda",
+  "prevId": "72eda91e-f8e6-4703-a43b-c17643472543",
   "tables": {
     "messages": {
       "name": "messages",

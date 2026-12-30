@@ -6,8 +6,15 @@ export default defineConfig({
     projects: [
       {
         test: {
+          name: 'unit',
+          include: ['test/unit/**/*.{test,spec}.ts'],
+          environment: 'node',
+        },
+      },
+      {
+        test: {
           name: 'api',
-          include: ['test/api/*.{test,spec}.ts'],
+          include: ['test/api/**/*.{test,spec}.ts'],
           environment: 'node',
         },
       },
@@ -26,13 +33,13 @@ export default defineConfig({
               if (id === 'bun:test') {
                 return { id: 'bun:test', external: true };
               }
-            }
-          }
-        ]
+            },
+          },
+        ],
       }),
     ],
     coverage: {
-      enabled: true,
+      enabled: false,
       provider: 'v8',
     },
   },

@@ -1,5 +1,3 @@
-version: '3.8'
-
 services:
   auditarr:
     build: .
@@ -8,19 +6,20 @@ services:
     ports:
       - "3000:3000"
     volumes:
-      # Mount data directory for persistent database storage
+      # Mount NuxtHub data directory for persistent SQLite storage (/app/data/db/sqlite.db)
       # For production, consider using a named volume instead:
-      # - auditarr-data:/data
-      - ./data:/data
+      # - auditarr-data:/app/data
+      - ./data:/app/data
     environment:
       - NODE_ENV=production
       - HOST=0.0.0.0
       - PORT=3000
-      - DB_PATH=/data/auditarr.db
+      # Optional token protecting POST /api/{topic}
+      # - AUDITARR_API_TOKEN=change-me
 
 # For production deployments, uncomment the volumes section below
 # and replace the bind mount above with:
-# - auditarr-data:/data
+# - auditarr-data:/app/data
 #
 #volumes:
 #  auditarr-data:

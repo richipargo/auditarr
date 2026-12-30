@@ -35,9 +35,10 @@
               </p>
             </div>
             <UButton
-              color="gray"
+              color="neutral"
               variant="ghost"
               icon="i-heroicons-x-mark"
+              aria-label="Close modal"
               class="flex-shrink-0"
               @click="isOpen = false"
             />
@@ -65,12 +66,13 @@
             </h4>
             <div class="flex flex-wrap gap-4">
               <img
-                v-for="(img, idx) in extractedImages"
-                :key="idx"
+                v-for="img in extractedImages"
+                :key="img"
                 :src="img"
+                :alt="message.title || 'Notification image'"
                 class="max-w-48 max-h-48 rounded-lg border border-muted object-contain"
-                @error="handleImageError(idx)"
-              />
+                @error="handleImageError(img)"
+              >
             </div>
           </div>
 
@@ -147,14 +149,13 @@
 
           <!-- Rich Metadata (Radarr/Sonarr) -->
           <div
-            v-if="message.metadata && Object.keys(message.metadata).length > 0"
+            v-if="hasRichMetadata"
             class="border-t border-muted pt-4"
           >
             <h4 class="text-sm font-semibold text-dimmed uppercase tracking-wider mb-3">
               Media Info
             </h4>
             <dl class="grid grid-cols-2 gap-4 text-sm">
-              <!-- Quality -->
               <div v-if="message.metadata?.quality">
                 <dt class="text-muted">Quality</dt>
                 <dd class="text-sm text-highlighted mt-1">
@@ -162,7 +163,6 @@
                 </dd>
               </div>
 
-              <!-- Size -->
               <div v-if="message.metadata?.size">
                 <dt class="text-muted">Size</dt>
                 <dd class="text-sm text-highlighted mt-1">
@@ -170,7 +170,6 @@
                 </dd>
               </div>
 
-              <!-- Release Group -->
               <div v-if="message.metadata?.releaseGroup">
                 <dt class="text-muted">Release Group</dt>
                 <dd class="text-sm text-highlighted mt-1">
@@ -178,7 +177,6 @@
                 </dd>
               </div>
 
-              <!-- Indexer -->
               <div v-if="message.metadata?.indexer">
                 <dt class="text-muted">Indexer</dt>
                 <dd class="text-sm text-highlighted mt-1">
@@ -186,7 +184,6 @@
                 </dd>
               </div>
 
-              <!-- Download Client -->
               <div v-if="message.metadata?.downloadClient">
                 <dt class="text-muted">Download Client</dt>
                 <dd class="text-sm text-highlighted mt-1">
@@ -194,7 +191,6 @@
                 </dd>
               </div>
 
-              <!-- Source -->
               <div v-if="message.metadata?.source">
                 <dt class="text-muted">Source</dt>
                 <dd class="text-sm text-highlighted mt-1">
@@ -202,7 +198,6 @@
                 </dd>
               </div>
 
-              <!-- Series/Movie Info -->
               <div v-if="message.metadata?.seriesName">
                 <dt class="text-muted">Series</dt>
                 <dd class="text-sm text-highlighted mt-1">
@@ -217,10 +212,10 @@
                 </dd>
               </div>
 
-              <div v-if="message.metadata?.episodeNumber || message.metadata?.seasonNumber">
+              <div v-if="formattedEpisodeNumber">
                 <dt class="text-muted">Episode #</dt>
                 <dd class="text-sm text-highlighted mt-1">
-                  S{{ message.metadata.seasonNumber }}E{{ message.metadata.episodeNumber }}
+                  {{ formattedEpisodeNumber }}
                 </dd>
               </div>
 
@@ -238,15 +233,13 @@
                 </dd>
               </div>
 
-              <!-- Custom Format Score -->
-              <div v-if="message.metadata?.customFormatScore">
+              <div v-if="message.metadata?.customFormatScore !== undefined">
                 <dt class="text-muted">CF Score</dt>
                 <dd class="text-sm text-highlighted mt-1">
                   {{ message.metadata.customFormatScore }}
                 </dd>
               </div>
 
-              <!-- File Name -->
               <div v-if="message.metadata?.fileName">
                 <dt class="text-muted">File Name</dt>
                 <dd class="font-mono text-sm text-highlighted mt-1 truncate">
@@ -275,17 +268,30 @@
               >
                 View Details
               </UButton>
-              <UButton
-                v-for="(action, idx) in message.actions"
-                :key="idx"
-                :to="action.url"
-                target="_blank"
-                variant="soft"
-                size="sm"
-                :icon="action.action === 'view' ? 'i-heroicons-eye' : 'i-heroicons-cursor-arrow-rays'"
-              >
-                {{ action.label }}
-              </UButton>
+              <template v-for="(action, idx) in message.actions" :key="idx">
+                <UButton
+                  v-if="action.action === 'http'"
+                  variant="soft"
+                  size="sm"
+                  icon="i-heroicons-cursor-arrow-rays"
+                  :disabled="!action.url"
+                  :loading="runningActionIndex === idx"
+                  @click="runHttpAction(action, idx)"
+                >
+                  {{ action.label }}
+                </UButton>
+                <UButton
+                  v-else
+                  :to="action.url"
+                  target="_blank"
+                  variant="soft"
+                  size="sm"
+                  :disabled="!action.url"
+                  icon="i-heroicons-eye"
+                >
+                  {{ action.label }}
+                </UButton>
+              </template>
             </div>
           </div>
         </div>
@@ -295,133 +301,199 @@
 </template>
 
 <script setup lang="ts">
-import type { MessageResponse } from '~/utils/api'
-import { getTopicIcon, getTopicColor } from '~/utils/topicIcons'
+import type { Action, MessageResponse, RichMetadata } from '~/utils/api';
+import { getTopicIcon, getTopicColor } from '~/utils/topicIcons';
 
-defineOptions({ inheritAttrs: false })
+defineOptions({ inheritAttrs: false });
 
 const props = defineProps<{
-  message: MessageResponse
-  modelValue: boolean
-}>()
+  message: MessageResponse;
+  modelValue: boolean;
+}>();
 
 const emit = defineEmits<{
-  'update:modelValue': [value: boolean]
-}>()
+  'update:modelValue': [value: boolean];
+}>();
+
+const toast = useToast();
 
 const isOpen = computed({
   get: () => props.modelValue,
-  set: (value) => emit('update:modelValue', value)
-})
+  set: value => emit('update:modelValue', value),
+});
+
+const failedImages = ref<Set<string>>(new Set());
+const runningActionIndex = ref<number | null>(null);
+
+watch(() => props.message.id, () => {
+  failedImages.value = new Set();
+  runningActionIndex.value = null;
+});
+
+const hasRichMetadata = computed(() => {
+  const metadata = props.message.metadata;
+  return Boolean(metadata && Object.keys(metadata).length > 0);
+});
+
+const formattedEpisodeNumber = computed(() => {
+  const season = props.message.metadata?.seasonNumber;
+  const episode = props.message.metadata?.episodeNumber;
+  if (season && episode) return `S${season}E${episode}`;
+  if (season) return `S${season}`;
+  if (episode) return `E${episode}`;
+  return '';
+});
 
 // Extract images from message content and metadata
 const extractedImages = computed(() => {
-  const images: string[] = []
-  const metadata = props.message.metadata || {}
+  const images: string[] = [];
+  const metadata: RichMetadata = props.message.metadata ?? {};
 
-  // Add icon from message header if present
   if (props.message.icon) {
-    images.push(props.message.icon)
+    images.push(props.message.icon);
   }
 
-  // Check for poster/fanart URLs in metadata
-  const metadataImageFields = ['poster', 'fanart', 'banner', 'thumbnail', 'image', 'posterUrl', 'fanartUrl']
-  for (const field of metadataImageFields) {
-    if (metadata[field as keyof typeof metadata]) {
-      const url = String(metadata[field as keyof typeof metadata])
-      if (url && !images.includes(url)) {
-        images.push(url)
-      }
+  const metadataImageFields = [
+    metadata.poster,
+    metadata.fanart,
+    metadata.banner,
+    metadata.thumbnail,
+    metadata.image,
+    metadata.posterUrl,
+    metadata.fanartUrl,
+  ];
+  for (const url of metadataImageFields) {
+    if (url && !images.includes(url)) {
+      images.push(url);
     }
   }
 
-  // Extract image URLs from message content (common image formats)
-  const imageUrlRegex = /(https?:\/\/[^\s"'<>()]+\.(jpg|jpeg|png|gif|webp|svg)([?\S]*)?)/gi
-  const matches = props.message.message?.match(imageUrlRegex) || []
-  images.push(...matches.filter(img => !images.includes(img)))
+  const imageUrlRegex = /(https?:\/\/[^\s"'<>()]+\.(jpg|jpeg|png|gif|webp|svg)([?\S]*)?)/gi;
+  const matches = props.message.message?.match(imageUrlRegex) ?? [];
+  for (const match of matches) {
+    if (!images.includes(match)) {
+      images.push(match);
+    }
+  }
 
-  return images.slice(0, 10) // Limit to 10 images max
-})
+  return images
+    .filter(url => !failedImages.value.has(url))
+    .slice(0, 10);
+});
 
-// Extract external links from metadata (IMDB, TMDB, TVDb, etc.)
+// Extract external links from metadata (IMDb, TMDb, TVDb, Trakt)
 const extractedLinks = computed(() => {
-  const links: { label: string; url: string }[] = []
-  const metadata = props.message.metadata || {}
+  const links: { label: string; url: string }[] = [];
+  const metadata: RichMetadata = props.message.metadata ?? {};
 
-  // Check for IMDB ID
-  if (metadata.imdbId || metadata.imdb) {
-    let imdbId = String(metadata.imdbId || metadata.imdb || '').trim()
-    imdbId = imdbId.replace(/^tt/, '')
+  const rawImdb = metadata.imdbId ?? metadata.imdb;
+  if (rawImdb) {
+    const imdbId = rawImdb.trim().replace(/^tt/, '');
     if (imdbId && !imdbId.startsWith('http')) {
-      links.push({ label: 'IMDb', url: `https://www.imdb.com/title/tt${imdbId}/` })
+      links.push({ label: 'IMDb', url: `https://www.imdb.com/title/tt${imdbId}/` });
     }
   }
 
-  // Check for TMDB ID
-  if (metadata.tmdbId || metadata.tmdb) {
-    let tmdbId = String(metadata.tmdbId || metadata.tmdb || '').trim()
-    tmdbId = tmdbId.replace(/^\D+/g, '') // Extract just the numeric ID
+  const rawTmdb = metadata.tmdbId ?? metadata.tmdb;
+  if (rawTmdb) {
+    const tmdbId = rawTmdb.trim().replace(/^\D+/g, '');
     if (tmdbId && !tmdbId.startsWith('http')) {
-      links.push({ label: 'TMDb', url: `https://www.themoviedb.org/movie/${tmdbId}` })
+      links.push({ label: 'TMDb', url: `https://www.themoviedb.org/movie/${tmdbId}` });
     }
   }
 
-  // Check for TVDb ID
-  if (metadata.tvdbId || metadata.tvdb) {
-    let tvdbId = String(metadata.tvdbId || metadata.tvdb || '').trim()
-    tvdbId = tvdbId.replace(/^\D+/g, '') // Extract just the numeric ID
+  const rawTvdb = metadata.tvdbId ?? metadata.tvdb;
+  if (rawTvdb) {
+    const tvdbId = rawTvdb.trim().replace(/^\D+/g, '');
     if (tvdbId && !tvdbId.startsWith('http')) {
-      links.push({ label: 'TVDb', url: `https://thetvdb.com/?tab=series&id=${tvdbId}` })
+      links.push({ label: 'TVDb', url: `https://thetvdb.com/?tab=series&id=${tvdbId}` });
     }
   }
 
-  // Check for Trakt ID
-  if (metadata.traktId || metadata.trakt) {
-    let traktId = String(metadata.traktId || metadata.trakt || '').trim()
+  const rawTrakt = metadata.traktId ?? metadata.trakt;
+  if (rawTrakt) {
+    const traktId = rawTrakt.trim();
     if (traktId && !traktId.startsWith('http')) {
-      links.push({ label: 'Trakt', url: `https://trakt.tv/movies/${traktId}` })
+      links.push({ label: 'Trakt', url: `https://trakt.tv/movies/${traktId}` });
     }
   }
 
-  return links
-})
+  return links;
+});
 
-// Handle image load errors
-const handleImageError = (idx: number) => {
-  // Remove failed image from the array... but computed is readonly
-  // So we'll just ignore the error for now
-}
+const handleImageError = (url: string) => {
+  const next = new Set(failedImages.value);
+  next.add(url);
+  failedImages.value = next;
+};
+
+const runHttpAction = async (action: Action, idx: number) => {
+  if (!action.url) return;
+  runningActionIndex.value = idx;
+  try {
+    const response = await fetch(action.url, {
+      method: action.method ?? 'POST',
+      headers: action.headers,
+      body: action.body,
+    });
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}`);
+    }
+    toast.add({
+      title: `${action.label} completed`,
+      color: 'success',
+    });
+  }
+  catch (err) {
+    toast.add({
+      title: `${action.label} failed`,
+      description: err instanceof Error ? err.message : 'Request failed',
+      color: 'error',
+    });
+  }
+  finally {
+    runningActionIndex.value = null;
+  }
+};
 
 const formatDate = (dateString: string) => {
-  const date = new Date(dateString)
-  const now = new Date()
-  const diffMs = now.getTime() - date.getTime()
-  const diffMins = Math.floor(diffMs / 60000)
-  const diffHours = Math.floor(diffMs / 3600000)
-  const diffDays = Math.floor(diffMs / 86400000)
+  const date = new Date(dateString);
+  const now = new Date();
+  const diffMs = now.getTime() - date.getTime();
+  const diffMins = Math.floor(diffMs / 60000);
+  const diffHours = Math.floor(diffMs / 3600000);
+  const diffDays = Math.floor(diffMs / 86400000);
 
-  if (diffMins < 1) return 'Just now'
-  if (diffMins < 60) return `${diffMins}m ago`
-  if (diffHours < 24) return `${diffHours}h ago`
-  if (diffDays < 7) return `${diffDays}d ago`
+  if (diffMins < 1) return 'Just now';
+  if (diffMins < 60) return `${diffMins}m ago`;
+  if (diffHours < 24) return `${diffHours}h ago`;
+  if (diffDays < 7) return `${diffDays}d ago`;
 
   return date.toLocaleDateString(undefined, {
     month: 'short',
     day: 'numeric',
     hour: '2-digit',
-    minute: '2-digit'
-  })
-}
+    minute: '2-digit',
+  });
+};
+
+type PriorityBadgeColor = 'neutral' | 'info' | 'success' | 'warning' | 'error';
 
 const getPriorityLabel = (priority: number) => {
-  return { 1: 'Min', 2: 'Low', 3: 'Default', 4: 'High', 5: 'Urgent' }[priority] || 'Default'
-}
+  return { 1: 'Min', 2: 'Low', 3: 'Default', 4: 'High', 5: 'Urgent' }[priority] ?? 'Default';
+};
 
-const getPriorityBadgeColor = (priority: number) => {
-  return { 1: 'gray', 2: 'blue', 3: 'green', 4: 'orange', 5: 'red' }[priority] || 'green'
-}
+const getPriorityBadgeColor = (priority: number): PriorityBadgeColor => {
+  return ({ 1: 'neutral', 2: 'info', 3: 'success', 4: 'warning', 5: 'error' } as Record<number, PriorityBadgeColor>)[priority] ?? 'success';
+};
 
 const getPriorityColor = (priority: number) => {
-  return { 1: 'bg-gray-500', 2: 'bg-blue-500', 3: 'bg-green-500', 4: 'bg-orange-500', 5: 'bg-red-500' }[priority] || 'bg-green-500'
-}
+  return {
+    1: 'bg-neutral-400',
+    2: 'bg-info',
+    3: 'bg-success',
+    4: 'bg-warning',
+    5: 'bg-error',
+  }[priority] ?? 'bg-success';
+};
 </script>

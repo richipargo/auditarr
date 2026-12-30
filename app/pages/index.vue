@@ -14,7 +14,6 @@
           View Messages
         </UButton>
         <UButton
-          to="/messages"
           size="lg"
           variant="outline"
           color="neutral"
@@ -119,18 +118,19 @@ curl -d <span class="text-primary">"Server backup complete"</span> \
 useSeoMeta({
   title: 'AuditArr — Notification Audit Trail',
   description: 'Persistent notification history for Sonarr, Radarr, and ntfy.sh-compatible apps.',
-})
+});
 
-const copied = ref(false)
+const copied = ref(false);
 
 async function copyCurl() {
   try {
     await navigator.clipboard.writeText(
-      'curl -d "Hello AuditArr" http://localhost:3000/api/test'
-    )
-    copied.value = true
-    setTimeout(() => { copied.value = false }, 2000)
-  } catch {
+      'curl -d "Hello AuditArr" http://localhost:3000/api/test',
+    );
+    copied.value = true;
+    setTimeout(() => { copied.value = false; }, 2000);
+  }
+  catch {
     // Clipboard not available in non-secure context
   }
 }

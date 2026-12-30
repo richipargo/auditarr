@@ -1,4 +1,4 @@
-import { db, schema } from '@nuxthub/db'
+import { db, schema } from '@nuxthub/db';
 
 // Seed data with realistic Sonarr/Radarr notifications including rich metadata
 const messages: schema.NewMessage[] = [
@@ -194,7 +194,7 @@ Size: 45.2 MB`,
     event: 'message',
     createdAt: new Date(Date.now() - 43200000),
   },
-]
+];
 
 export default defineTask({
   meta: {
@@ -202,18 +202,18 @@ export default defineTask({
     description: 'Seed database',
   },
   async run() {
-    console.log('Seeding database with example messages...\n')
+    console.log('Seeding database with example messages...\n');
 
-    await db.insert(schema.messages).values(messages)
+    await db.insert(schema.messages).values(messages);
 
-    console.log(`Successfully seeded ${messages.length} messages`)
-    console.log('\nTopics seeded:')
-    console.log('  - sonarr (5 messages)')
-    console.log('  - radarr (5 messages)')
-    console.log('  - system (1 message)')
-    console.log('  - test (1 message)')
-    console.log('\nSeeding complete!')
+    console.log(`Successfully seeded ${messages.length} messages`);
+    console.log('\nTopics seeded:');
+    console.log('  - sonarr (5 messages)');
+    console.log('  - radarr (4 messages)');
+    console.log('  - system (1 message)');
+    console.log('  - test (1 message)');
+    console.log('\nSeeding complete!');
 
-    return { result: 'Success' }
+    return { result: 'Success' };
   },
-})
+});

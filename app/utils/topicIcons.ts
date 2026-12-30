@@ -1,5 +1,10 @@
-// Map of homelab app topics to their brand icons.
+// Map of homelab app topics to their brand icons and semantic Nuxt UI v4 colors.
 // Uses simple-icons (brand logos) where available, falls back to heroicons/lucide.
+
+export type TopicColor = 'primary' | 'secondary' | 'success' | 'info' | 'warning' | 'error' | 'neutral';
+
+const DEFAULT_TOPIC_ICON = 'i-heroicons-bell';
+const DEFAULT_TOPIC_COLOR: TopicColor = 'primary';
 
 export const topicIcons: Record<string, string> = {
   // Media managers — brand logos from simple-icons
@@ -51,70 +56,70 @@ export const topicIcons: Record<string, string> = {
   ntfy: 'i-simple-icons-ntfy',
 
   // Fallback
-  default: 'i-heroicons-bell'
-}
+  default: DEFAULT_TOPIC_ICON,
+};
 
-export const topicColors: Record<string, string> = {
-  // Media managers — brand-inspired colors
-  sonarr: 'purple',
-  radarr: 'yellow',
-  lidarr: 'green',
-  readarr: 'blue',
-  bazarr: 'blue',
-  prowlarr: 'orange',
-  whisparr: 'pink',
-  overseerr: 'blue',
-  jellyseerr: 'blue',
-  notifiarr: 'amber',
+export const topicColors: Record<string, TopicColor> = {
+  // Media managers
+  sonarr: 'info',
+  radarr: 'warning',
+  lidarr: 'success',
+  readarr: 'info',
+  bazarr: 'info',
+  prowlarr: 'primary',
+  whisparr: 'secondary',
+  overseerr: 'info',
+  jellyseerr: 'info',
+  notifiarr: 'warning',
 
   // Media servers
-  jellyfin: 'blue',
-  plex: 'yellow',
-  emby: 'green',
-  kodi: 'orange',
-  navidrome: 'green',
-  audiobookshelf: 'orange',
+  jellyfin: 'info',
+  plex: 'warning',
+  emby: 'success',
+  kodi: 'primary',
+  navidrome: 'success',
+  audiobookshelf: 'primary',
 
   // Download clients
-  sabnzbd: 'orange',
-  qbittorrent: 'cyan',
-  deluge: 'teal',
-  transmission: 'indigo',
-  nzbget: 'green',
-  nzbhydra: 'purple',
+  sabnzbd: 'warning',
+  qbittorrent: 'info',
+  deluge: 'success',
+  transmission: 'secondary',
+  nzbget: 'success',
+  nzbhydra: 'secondary',
 
   // Indexers
-  jackett: 'red',
+  jackett: 'error',
 
   // Request managers
-  ombi: 'violet',
+  ombi: 'secondary',
 
   // Automation
-  unpackerr: 'gray',
-  kometa: 'rose',
-  maintainerr: 'slate',
-  automations: 'gray',
+  unpackerr: 'neutral',
+  kometa: 'secondary',
+  maintainerr: 'neutral',
+  automations: 'neutral',
 
   // System
-  system: 'gray',
-  services: 'slate',
-  backup: 'sky',
-  health: 'red',
-  test: 'cyan',
+  system: 'neutral',
+  services: 'neutral',
+  backup: 'info',
+  health: 'error',
+  test: 'info',
   ntfy: 'primary',
 
   // Fallback
-  default: 'primary'
-}
+  default: DEFAULT_TOPIC_COLOR,
+};
 
 // Get icon for a topic, falls back to default bell icon
 export function getTopicIcon(topic: string): string {
-  const normalized = topic.toLowerCase()
-  return topicIcons[normalized] || topicIcons.default
+  const normalized = topic.toLowerCase();
+  return topicIcons[normalized] ?? DEFAULT_TOPIC_ICON;
 }
 
-// Get color for a topic, falls back to primary
-export function getTopicColor(topic: string): string {
-  const normalized = topic.toLowerCase()
-  return topicColors[normalized] || topicColors.default
+// Get semantic Nuxt UI v4 color for a topic, falls back to primary
+export function getTopicColor(topic: string): TopicColor {
+  const normalized = topic.toLowerCase();
+  return topicColors[normalized] ?? DEFAULT_TOPIC_COLOR;
 }
