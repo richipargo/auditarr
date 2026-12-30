@@ -199,6 +199,60 @@ export const topicMessagesQuerySchema = z.object({
 // Priority name mapping
 export const priorityNameSchema = z.enum(['min', 'low', 'default', 'high', 'urgent', 'max']);
 
+// Dashboard analytics schemas
+export const dashboardRangeSchema = z.enum(['24h', '7d', '30d', 'all']).default('7d');
+
+export const dashboardQuerySchema = z.object({
+  range: dashboardRangeSchema,
+});
+
+export const topicBreakdownItemSchema = z.object({
+  topic: z.string(),
+  count: z.number().int().min(0),
+  highPriorityCount: z.number().int().min(0),
+  urgentCount: z.number().int().min(0),
+  lastMessageAt: z.string(),
+});
+
+export const priorityBreakdownItemSchema = z.object({
+  priority: z.number().int().min(1).max(5),
+  count: z.number().int().min(0),
+});
+
+export const tagBreakdownItemSchema = z.object({
+  tag: z.string(),
+  count: z.number().int().min(0),
+});
+
+export const timelineBucketSchema = z.object({
+  bucket: z.string(),
+  total: z.number().int().min(0),
+  highPriority: z.number().int().min(0),
+  urgent: z.number().int().min(0),
+});
+
+export const dashboardStatsSchema = z.object({
+  range: dashboardRangeSchema,
+  rangeStart: z.string().nullable(),
+  generatedAt: z.string(),
+  summary: z.object({
+    totalInRange: z.number().int().min(0),
+    previousPeriodTotal: z.number().int().min(0).nullable(),
+    totalAllTime: z.number().int().min(0),
+    activeTopics: z.number().int().min(0),
+    highPriorityCount: z.number().int().min(0),
+    urgentCount: z.number().int().min(0),
+    last24hCount: z.number().int().min(0),
+  }),
+  timelineGranularity: z.enum(['hour', 'day']),
+  timeline: z.array(timelineBucketSchema),
+  byTopic: z.array(topicBreakdownItemSchema),
+  byPriority: z.array(priorityBreakdownItemSchema),
+  topTags: z.array(tagBreakdownItemSchema),
+  recentHighPriority: messagesArraySchema,
+  recentMessages: messagesArraySchema,
+});
+
 // Export types inferred from schemas
 export type Action = z.infer<typeof actionSchema>;
 export type RichMetadata = z.infer<typeof richMetadataSchema>;
@@ -212,3 +266,10 @@ export type DeleteMessagesBody = z.infer<typeof deleteMessagesBodySchema>;
 export type HealthResponse = z.infer<typeof healthResponseSchema>;
 export type TopicMessagesQuery = z.infer<typeof topicMessagesQuerySchema>;
 export type PriorityName = z.infer<typeof priorityNameSchema>;
+export type DashboardRange = z.infer<typeof dashboardRangeSchema>;
+export type DashboardQuery = z.infer<typeof dashboardQuerySchema>;
+export type TopicBreakdownItem = z.infer<typeof topicBreakdownItemSchema>;
+export type PriorityBreakdownItem = z.infer<typeof priorityBreakdownItemSchema>;
+export type TagBreakdownItem = z.infer<typeof tagBreakdownItemSchema>;
+export type TimelineBucket = z.infer<typeof timelineBucketSchema>;
+export type DashboardStats = z.infer<typeof dashboardStatsSchema>;

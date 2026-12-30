@@ -49,6 +49,7 @@ describe('API handlers integration', () => {
       deleteMessageById,
       getTopics,
       getTags,
+      getStats,
       getHealth,
       getStream,
       getExport,
@@ -64,6 +65,7 @@ describe('API handlers integration', () => {
       import('../../server/api/messages/[id].delete').then(m => m.default),
       import('../../server/api/topics.get').then(m => m.default),
       import('../../server/api/tags.get').then(m => m.default),
+      import('../../server/api/stats.get').then(m => m.default),
       import('../../server/api/health.get').then(m => m.default),
       import('../../server/api/stream.get').then(m => m.default),
       import('../../server/api/export.get').then(m => m.default),
@@ -82,6 +84,7 @@ describe('API handlers integration', () => {
     router.delete('/api/messages/:id', deleteMessageById);
     router.get('/api/topics', getTopics);
     router.get('/api/tags', getTags);
+    router.get('/api/stats', getStats);
     router.get('/api/stream', getStream);
     router.get('/api/export', getExport);
     router.post('/api/webhooks/:source', postWebhook);
@@ -656,5 +659,166 @@ describe('API handlers integration', () => {
     expect((await fetch(`${baseUrl}/api/messages?endDate=invalid-date`)).status).toBe(400);
     expect(await (await fetch(`${baseUrl}/api/topics`)).json()).toEqual(['radarr', 'sonarr']);
     expect((await (await fetch(`${baseUrl}/api/Sonarr?limit=1&offset=0`)).json())).toHaveLength(1);
+  });
+
+  it('returns zeroed dashboard stats on an empty database for GET /api/stats', async () => {
+    const res = await fetch(`${baseUrl}/api/stats`);
+    expect(res.status).toBe(200);
+    const body = await res.json();
+
+    expect(body.range).toBe('7d');
+    expect(body.timelineGranularity).toBe('day');
+    expect(body.timeline).toHaveLength(7);
+    expect(body.timeline.every((b: { total: number }) => b.total === 0)).toBe(true);
+    expect(body.summary).toEqual({
+      totalInRange: 0,
+      previousPeriodTotal: 0,
+      totalAllTime: 0,
+      activeTopics: 0,
+      highPriorityCount: 0,
+      urgentCount: 0,
+      last24hCount: 0,
+    });
+    expect(body.byPriority).toEqual([
+      { priority: 5, count: 0 },
+      { priority: 4, count: 0 },
+      { priority: 3, count: 0 },
+      { priority: 2, count: 0 },
+      { priority: 1, count: 0 },
+    ]);
+    expect(body.byTopic).toEqual([]);
+    expect(body.topTags).toEqual([]);
+    expect(body.recentHighPriority).toEqual([]);
+    expect(body.recentMessages).toEqual([]);
+  });
+
+  it('aggregates topic, priority, tag, timeline, and period delta stats for GET /api/stats', async () => {
+    const now = new Date();
+    const todayUtcStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+    const twoHoursAgo = new Date(now.getTime() - 2 * 3600_000);
+    const threeDaysAgo = new Date(todayUtcStart.getTime() - 3 * 86400_000 + 12 * 3600_000);
+    const tenDaysAgo = new Date(todayUtcStart.getTime() - 10 * 86400_000 + 12 * 3600_000);
+    const fortyDaysAgo = new Date(todayUtcStart.getTime() - 40 * 86400_000 + 12 * 3600_000);
+
+    await holder.db.insert(schema.messages).values([
+      {
+        topic: 'sonarr',
+        message: 'Urgent import error',
+        title: 'Sonarr Error',
+        priority: 5,
+        tags: JSON.stringify(['TV', 'Error', 'tv']),
+        event: 'message',
+        createdAt: twoHoursAgo,
+      },
+      {
+        topic: 'sonarr',
+        message: 'Episode downloaded',
+        title: 'Sonarr Download',
+        priority: 3,
+        tags: JSON.stringify(['tv', 'download', '  ']),
+        event: 'message',
+        createdAt: threeDaysAgo,
+      },
+      {
+        topic: 'radarr',
+        message: 'High priority movie grab',
+        title: 'Radarr Grab',
+        priority: 4,
+        tags: 'not-valid-json',
+        event: 'message',
+        createdAt: twoHoursAgo,
+      },
+      {
+        topic: 'prowlarr',
+        message: 'Indexer warning',
+        title: 'Prowlarr Prior 7d',
+        priority: 4,
+        tags: JSON.stringify(['indexer', 'TV']),
+        event: 'message',
+        createdAt: tenDaysAgo,
+      },
+      {
+        topic: 'system',
+        message: 'Old backup complete',
+        title: 'System Old',
+        priority: 2,
+        tags: JSON.stringify(['backup']),
+        event: 'message',
+        createdAt: fortyDaysAgo,
+      },
+    ]);
+
+    const res7d = await fetch(`${baseUrl}/api/stats?range=7d`);
+    expect(res7d.status).toBe(200);
+    const body7d = await res7d.json();
+
+    expect(body7d.summary).toEqual({
+      totalInRange: 3,
+      previousPeriodTotal: 1,
+      totalAllTime: 5,
+      activeTopics: 2,
+      highPriorityCount: 2,
+      urgentCount: 1,
+      last24hCount: 2,
+    });
+    expect(body7d.byTopic).toHaveLength(2);
+    expect(body7d.byTopic[0]).toMatchObject({
+      topic: 'sonarr',
+      count: 2,
+      highPriorityCount: 1,
+      urgentCount: 1,
+    });
+    expect(body7d.byTopic[1]).toMatchObject({
+      topic: 'radarr',
+      count: 1,
+      highPriorityCount: 1,
+      urgentCount: 0,
+    });
+    expect(body7d.byPriority).toEqual([
+      { priority: 5, count: 1 },
+      { priority: 4, count: 1 },
+      { priority: 3, count: 1 },
+      { priority: 2, count: 0 },
+      { priority: 1, count: 0 },
+    ]);
+    expect(body7d.topTags).toEqual([
+      { tag: 'tv', count: 2 },
+      { tag: 'download', count: 1 },
+      { tag: 'error', count: 1 },
+    ]);
+    expect(body7d.timeline.reduce((sum: number, b: { total: number }) => sum + b.total, 0)).toBe(3);
+    expect(body7d.recentHighPriority.map((m: { title: string }) => m.title)).toEqual(
+      expect.arrayContaining(['Sonarr Error', 'Radarr Grab']),
+    );
+    expect(body7d.recentMessages).toHaveLength(3);
+
+    const res24h = await (await fetch(`${baseUrl}/api/stats?range=24h`)).json();
+    expect(res24h.timelineGranularity).toBe('hour');
+    expect(res24h.summary.totalInRange).toBe(2);
+    expect(res24h.timeline.reduce((sum: number, b: { total: number }) => sum + b.total, 0)).toBe(2);
+
+    const res30d = await (await fetch(`${baseUrl}/api/stats?range=30d`)).json();
+    expect(res30d.summary.totalInRange).toBe(4);
+    expect(res30d.summary.previousPeriodTotal).toBe(1);
+
+    const resAll = await (await fetch(`${baseUrl}/api/stats?range=all`)).json();
+    expect(resAll.rangeStart).toBeNull();
+    expect(resAll.summary.totalInRange).toBe(5);
+    expect(resAll.summary.previousPeriodTotal).toBeNull();
+    expect(resAll.summary.activeTopics).toBe(4);
+    expect(resAll.topTags[0]).toEqual({ tag: 'tv', count: 3 });
+  });
+
+  it('validates range query and enforces optional read auth on GET /api/stats', async () => {
+    expect((await fetch(`${baseUrl}/api/stats?range=invalid`)).status).toBe(400);
+
+    process.env.AUDITARR_API_TOKEN = 'secret-stats-token';
+    process.env.AUDITARR_PROTECT_READS = 'true';
+
+    expect((await fetch(`${baseUrl}/api/stats`)).status).toBe(401);
+    const okRes = await fetch(`${baseUrl}/api/stats`, {
+      headers: { Authorization: 'Bearer secret-stats-token' },
+    });
+    expect(okRes.status).toBe(200);
   });
 });

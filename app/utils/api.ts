@@ -1,28 +1,43 @@
 import {
+  dashboardStatsSchema,
   messageResponseSchema,
   messagesArraySchema,
   messagesPageSchema,
   tagsArraySchema,
   topicsArraySchema,
   type Action,
+  type DashboardQuery,
+  type DashboardRange,
+  type DashboardStats,
   type DeleteMessagesQuery,
   type ExportQuery,
   type HealthResponse,
   type MessageFilters,
   type MessageResponse,
   type MessagesPage,
+  type PriorityBreakdownItem,
   type RichMetadata,
+  type TagBreakdownItem,
+  type TimelineBucket,
+  type TopicBreakdownItem,
 } from '../../server/schemas/message';
 
 export type {
   Action,
+  DashboardQuery,
+  DashboardRange,
+  DashboardStats,
   DeleteMessagesQuery,
   ExportQuery,
   HealthResponse,
   MessageFilters,
   MessageResponse,
   MessagesPage,
+  PriorityBreakdownItem,
   RichMetadata,
+  TagBreakdownItem,
+  TimelineBucket,
+  TopicBreakdownItem,
 };
 
 const API_TOKEN_STORAGE_KEY = 'auditarr_api_token';
@@ -138,6 +153,17 @@ export async function fetchMessagesByTopic(
 
   const response = await $fetch(`/api/${topic}`, { query, headers: getAuthHeaders() });
   return messagesArraySchema.parse(response);
+}
+
+/**
+ * Fetch aggregated dashboard statistics for a given range
+ */
+export async function fetchDashboardStats(range: DashboardRange = '7d'): Promise<DashboardStats> {
+  const response = await $fetch('/api/stats', {
+    query: { range },
+    headers: getAuthHeaders(),
+  });
+  return dashboardStatsSchema.parse(response);
 }
 
 /**

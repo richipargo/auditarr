@@ -1,6 +1,6 @@
 <template>
-  <section class="rounded-lg border border-default bg-elevated/30 p-4 sm:p-6 space-y-5">
-    <div class="flex flex-wrap items-start justify-between gap-3">
+  <section :class="embedded ? 'space-y-4' : 'rounded-lg border border-default bg-elevated/30 p-4 sm:p-6 space-y-5'">
+    <div v-if="!embedded" class="flex flex-wrap items-start justify-between gap-3">
       <div>
         <h2 class="text-sm font-semibold text-dimmed uppercase tracking-wider">
           Interactive Setup
@@ -19,6 +19,9 @@
         Open Messages
       </UButton>
     </div>
+    <p v-else class="text-sm text-muted">
+      Copy-ready endpoints using <code class="font-mono text-default bg-elevated px-1.5 py-0.5 rounded">{{ origin }}</code>
+    </p>
 
     <UTabs
       v-model="activeTab"
@@ -108,6 +111,16 @@ interface IntegrationEndpoint {
   note: string;
   recommended?: boolean;
 }
+
+withDefaults(defineProps<{
+  embedded?: boolean;
+}>(), {
+  embedded: false,
+});
+
+const emit = defineEmits<{
+  sent: [];
+}>();
 
 const toast = useToast();
 const { openAuthModal } = useApiToken();
@@ -291,6 +304,7 @@ async function sendTestNotification() {
       },
     );
     lastTestResult.value = { ok: true, text: `Sent to /api/${testTopic.value}` };
+    emit('sent');
     toast.add({
       title: 'Test notification sent',
       description: `Delivered to topic "${testTopic.value}".`,

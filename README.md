@@ -147,6 +147,7 @@ Shelfmark dispatches notifications via Apprise URLs under **Settings -> Notifica
 | `GET` | `/api/{topic}` | Get messages for a topic (`limit` 1-500 default `100`, `offset` >= 0) |
 | `GET` | `/api/topics` | List all unique topic names |
 | `GET` | `/api/tags` | List all distinct tags |
+| `GET` | `/api/stats` | Get SQL-aggregated dashboard breakdown (`?range=24h\|7d\|30d\|all`) |
 | `GET` | `/api/messages` | Get filtered, paginated messages and SQL-aggregated stats |
 | `DELETE` | `/api/messages/{id}` | Delete a single message |
 | `DELETE` | `/api/messages` | Bulk delete by `?topic=`, `?olderThanDays=`, JSON `{ "ids": [...] }`, or `?all=true` |

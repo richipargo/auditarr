@@ -11,6 +11,14 @@
 
         <template #right>
           <UButton
+            to="/"
+            :variant="isDashboardRoute ? 'soft' : 'ghost'"
+            :color="isDashboardRoute ? 'primary' : 'neutral'"
+            icon="i-lucide-layout-dashboard"
+            label="Dashboard"
+            class="hidden sm:inline-flex"
+          />
+          <UButton
             to="/messages"
             :variant="isMessagesRoute ? 'soft' : 'ghost'"
             :color="isMessagesRoute ? 'primary' : 'neutral'"
@@ -33,10 +41,10 @@
           <nav class="flex flex-col gap-1" aria-label="Mobile navigation">
             <UButton
               to="/"
-              :variant="!isMessagesRoute ? 'soft' : 'ghost'"
-              :color="!isMessagesRoute ? 'primary' : 'neutral'"
-              icon="i-heroicons-home"
-              label="Home"
+              :variant="isDashboardRoute ? 'soft' : 'ghost'"
+              :color="isDashboardRoute ? 'primary' : 'neutral'"
+              icon="i-lucide-layout-dashboard"
+              label="Dashboard"
               class="justify-start"
             />
             <UButton
@@ -72,6 +80,7 @@
 
 <script setup lang="ts">
 const route = useRoute();
+const isDashboardRoute = computed(() => route.path === '/');
 const isMessagesRoute = computed(() => route.path.startsWith('/messages'));
 const { hasToken, openAuthModal } = useApiToken();
 const runtimeConfig = useRuntimeConfig();
