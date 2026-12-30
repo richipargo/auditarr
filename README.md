@@ -12,8 +12,8 @@
 
 ## Features
 
-- **ntfy.sh-compatible ingestion** - Accepts headers, query parameters (including Sonarr's built-in ntfy provider), JSON bodies on `/api/{topic}`, and standard ntfy root JSON publishing on `POST /api` (including Portabase's built-in ntfy channel)
-- **Native webhooks** - Dedicated `/api/webhooks/sonarr`, `/api/webhooks/radarr`, `/api/webhooks/prowlarr`, `/api/webhooks/zerobyte`, `/api/webhooks/portabase`, and generic webhook endpoints extracting quality, size, release group, custom formats, indexer categories/flags, posters/fanart, IMDb/TMDb/TVDb links, backup summaries, and database/audit events automatically
+- **ntfy.sh-compatible ingestion** - Accepts headers, query parameters (including Sonarr's built-in ntfy provider), JSON bodies on `/api/{topic}`, and standard ntfy root JSON publishing on `POST /api` (Portabase's ntfy channel) and `POST /` (Apprise `ntfy://` / `ntfys://` clients such as Shelfmark)
+- **Native webhooks** - Dedicated `/api/webhooks/sonarr`, `/api/webhooks/radarr`, `/api/webhooks/prowlarr`, `/api/webhooks/zerobyte`, `/api/webhooks/portabase`, `/api/webhooks/shelfmark`, and generic webhook endpoints extracting quality, size, release group, custom formats, indexer categories/flags, posters/fanart, IMDb/TMDb/TVDb links, backup summaries, database/audit events, and book request metadata automatically
 - **Persistent SQLite storage** - Powered by NuxtHub (`@nuxthub/core`), Drizzle ORM, and `@libsql/client` with WAL mode enabled
 - **Search, filter & URL-synced views** - Filter by topic, priority, exact tag, full-text search, and inclusive date range with pagination and shareable URLs
 - **Live SSE updates** - Real-time notifications in the dashboard via `/api/stream` with pause/resume toggle and manual refresh
@@ -106,15 +106,28 @@ Prowlarr webhook events supported natively: `Grab` (release title, indexer, requ
    - **ntfy**: set **Server URL** to `http://your-auditarr-server:3000/api` (AuditArr accepts standard ntfy root JSON publishing with `"topic"` in the body), **Topic Name** to `portabase`, and optionally configure **Access Token** or Basic Auth.
 2. Send a test notification and save.
 
+### Configure Shelfmark
+
+Shelfmark dispatches notifications via Apprise URLs under **Settings -> Notifications**:
+
+1. **Global Notifications (recommended)** via Apprise JSON webhook:
+   - `json://your-auditarr-server:3000/api/webhooks/shelfmark` (use `jsons://` for HTTPS)
+   - With Bearer token auth: `json://your-auditarr-server:3000/api/webhooks/shelfmark?+Authorization=Bearer%20<token>`
+   - With Basic auth: `json://user:pass@your-auditarr-server:3000/api/webhooks/shelfmark` (or `json://:token@...`)
+2. **Global or Personal User Routes** via Apprise ntfy (posts JSON directly to AuditArr's root `POST /`):
+   - `ntfy://your-auditarr-server:3000/shelfmark` (or `ntfys://auditarr.example.com/shelfmark-{User}` for per-user routes)
+   - Note: Shelfmark restricts **personal** user routes to publicly resolvable hosts; LAN/private AuditArr instances should be configured under **Global Notifications** or **Default Routes for Users**.
+
 ---
 
 ## API Endpoints
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
+| `POST` | `/` | Standard ntfy.sh root JSON publish (`{ "topic": "...", "message": "...", ... }`; supports Apprise `ntfy://` clients such as Shelfmark) |
 | `POST` | `/api` | Standard ntfy.sh root JSON publish (`{ "topic": "...", "message": "...", ... }`; supports Portabase's ntfy provider) |
 | `POST` | `/api/{topic}` | Publish ntfy.sh-compatible message to a topic (normalizes topic to lowercase; returns persisted `MessageResponse`) |
-| `POST` | `/api/webhooks/{source}` | Ingest native Sonarr, Radarr, Prowlarr, Zerobyte, Portabase, or generic homelab webhook JSON payloads |
+| `POST` | `/api/webhooks/{source}` | Ingest native Sonarr, Radarr, Prowlarr, Zerobyte, Portabase, Shelfmark, or generic homelab webhook JSON payloads |
 | `GET` | `/api/{topic}` | Get messages for a topic (`limit` 1-500 default `100`, `offset` >= 0) |
 | `GET` | `/api/topics` | List all unique topic names |
 | `GET` | `/api/tags` | List all distinct tags |

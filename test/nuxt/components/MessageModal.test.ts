@@ -215,6 +215,32 @@ describe('MessageModal', () => {
     expect((await screen.findAllByText('api-key-prod')).length).toBeGreaterThan(0);
   });
 
+  it('renders Shelfmark book metadata under Book Info', async () => {
+    renderModal({
+      topic: 'shelfmark',
+      metadata: {
+        source: 'shelfmark',
+        bookTitle: 'Dune',
+        author: 'Frank Herbert',
+        format: 'epub',
+        contentType: 'ebook',
+        actor: 'alice',
+      },
+    });
+
+    expect((await screen.findAllByText('Book Info')).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText('Book')).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText('Dune')).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText('Author')).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText('Frank Herbert')).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText('Format')).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText('epub')).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText('Content Type')).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText('ebook')).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText('Actor')).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText('alice')).length).toBeGreaterThan(0);
+  });
+
   it('uses a scrollable modal body with pinned header and footer and copies message text', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     const originalClipboard = navigator.clipboard;

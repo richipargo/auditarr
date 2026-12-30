@@ -58,16 +58,17 @@ Note: set `NUXT_TELEMETRY_DISABLED=1` in non-interactive shells if `nuxt prepare
 - `server/utils/eventBus.ts`: in-memory pub/sub broker for SSE `message` and `deleted` events.
 - `server/utils/relay.ts`: optional upstream ntfy forwarding with `X-AuditArr-Relayed: 1` loop guard and timeout handling.
 - `server/utils/ingest.ts`: shared `persistMessage` helper (`.returning()`, live event publish, optional relay).
-- `server/utils/arrWebhooks.ts`: native Sonarr, Radarr, Prowlarr (`Grab`, `Health`, `HealthRestored`, `ApplicationUpdate`, `Test`), Zerobyte (Generic Webhook notifications + `backup.pre`/`backup.post` lifecycle hooks), Portabase (`EventPayload` backup/restore/health/audit alerts), and generic webhook parsers extracting rich metadata, indexer categories/flags, posters/fanart, IMDb/TMDb/TVDb IDs, backup summaries, and database/audit fields.
+- `server/utils/arrWebhooks.ts`: native Sonarr, Radarr, Prowlarr (`Grab`, `Health`, `HealthRestored`, `ApplicationUpdate`, `Test`), Zerobyte (Generic Webhook notifications + `backup.pre`/`backup.post` lifecycle hooks), Portabase (`EventPayload` backup/restore/health/audit alerts), Shelfmark (Apprise JSON + structured book/audiobook request & download events), and generic webhook parsers extracting rich metadata, indexer categories/flags, posters/fanart, IMDb/TMDb/TVDb IDs, backup summaries, database/audit fields, and book details.
+- `server/utils/rootPublish.ts`: shared `handleRootNtfyPublish` handler backing both `POST /api` and `POST /` for root ntfy.sh JSON publishing (Portabase ntfy and Apprise `ntfy://` clients).
 - `server/utils/retention.ts`: `pruneMessages` by `retentionDays` and/or `maxMessages`.
 
 ### API Endpoints (`server/api/`)
 
 All handlers import H3 helpers explicitly from `'h3'` for direct Node-environment testing.
 
-- `POST /api`: standard ntfy.sh root JSON publish (`topic` in body; `401`, `400`, `413`, persists via `persistMessage`).
+- `POST /` (`server/routes/index.post.ts`) & `POST /api` (`server/api/index.post.ts`): standard ntfy.sh root JSON publish (`topic` in body; `401`, `400`, `413`, delegates to `handleRootNtfyPublish`).
 - `POST /api/[topic]`: ntfy.sh-compatible ingestion (`401`, `400`, `413`, persists via `persistMessage`).
-- `POST /api/webhooks/[source]`: native Sonarr/Radarr/Prowlarr/Zerobyte/Portabase/generic webhook ingestion.
+- `POST /api/webhooks/[source]`: native Sonarr/Radarr/Prowlarr/Zerobyte/Portabase/Shelfmark/generic webhook ingestion.
 - `GET /api/[topic]`: topic message list (`limit`/`offset`, optional read auth).
 - `GET /api/topics` & `GET /api/tags`: sorted distinct topics/tags (optional read auth).
 - `GET /api/messages`: paginated/filtered `MessagesPage` with SQL-aggregated stats (optional read auth).

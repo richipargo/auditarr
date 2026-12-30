@@ -146,7 +146,7 @@
         </dl>
       </div>
 
-      <!-- Rich Metadata (Radarr/Sonarr/Prowlarr/Zerobyte/Portabase) -->
+      <!-- Rich Metadata (Radarr/Sonarr/Prowlarr/Zerobyte/Portabase/Shelfmark) -->
       <div
         v-if="hasRichMetadata"
         class="border-t border-default pt-4"
@@ -413,6 +413,34 @@
               {{ message.metadata.target }}
             </dd>
           </div>
+
+          <div v-if="message.metadata?.bookTitle" class="min-w-0">
+            <dt class="text-muted">Book</dt>
+            <dd class="text-sm text-highlighted mt-0.5 break-words">
+              {{ message.metadata.bookTitle }}
+            </dd>
+          </div>
+
+          <div v-if="message.metadata?.author" class="min-w-0">
+            <dt class="text-muted">Author</dt>
+            <dd class="text-sm text-highlighted mt-0.5 break-words">
+              {{ message.metadata.author }}
+            </dd>
+          </div>
+
+          <div v-if="message.metadata?.format" class="min-w-0">
+            <dt class="text-muted">Format</dt>
+            <dd class="text-sm text-highlighted mt-0.5 break-words">
+              {{ message.metadata.format }}
+            </dd>
+          </div>
+
+          <div v-if="message.metadata?.contentType" class="min-w-0">
+            <dt class="text-muted">Content Type</dt>
+            <dd class="text-sm text-highlighted mt-0.5 break-words">
+              {{ message.metadata.contentType }}
+            </dd>
+          </div>
         </dl>
       </div>
 
@@ -625,6 +653,9 @@ const metadataSectionTitle = computed(() => {
     || m.genres?.length,
   );
   if (hasMedia) return 'Media Info';
+
+  const hasBook = Boolean(m.bookTitle || m.author || m.format || m.contentType);
+  if (hasBook) return 'Book Info';
 
   const hasBackup = Boolean(
     m.volume

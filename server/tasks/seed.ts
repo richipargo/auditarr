@@ -260,6 +260,27 @@ Size: 45.2 MB`,
     event: 'message',
     createdAt: new Date(Date.now() - 300000),
   },
+  {
+    topic: 'shelfmark',
+    message: '"Dune" by Frank Herbert downloaded successfully.',
+    title: 'Download Complete: Dune',
+    priority: 3,
+    tags: JSON.stringify(['shelfmark', 'books', 'download', 'completed', 'ebook']),
+    click: null,
+    icon: null,
+    actions: null,
+    metadata: JSON.stringify({
+      source: 'shelfmark',
+      eventName: 'download_complete',
+      status: 'completed',
+      bookTitle: 'Dune',
+      author: 'Frank Herbert',
+      format: 'epub',
+      contentType: 'ebook',
+    }),
+    event: 'message',
+    createdAt: new Date(Date.now() - 120000),
+  },
 ];
 
 export default defineTask({
@@ -279,6 +300,7 @@ export default defineTask({
     console.log('  - prowlarr (1 message)');
     console.log('  - zerobyte (1 message)');
     console.log('  - portabase (1 message)');
+    console.log('  - shelfmark (1 message)');
     console.log('  - system (1 message)');
     console.log('  - test (1 message)');
     console.log('\nSeeding complete!');

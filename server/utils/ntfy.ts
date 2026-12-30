@@ -119,8 +119,8 @@ export function extractMetadataFromRequest(
       'downloadClientType', 'downloadId', 'publishDate', 'wikiUrl', 'healthType',
       'previousVersion', 'newVersion', 'eventName', 'level', 'status', 'volume',
       'repository', 'schedule', 'snapshotId', 'jobId', 'backupPhase', 'duration',
-      'filesProcessed', 'databaseName', 'agent', 'actor', 'target', 'attach',
-      'filename', 'line', 'timestamp',
+      'filesProcessed', 'databaseName', 'agent', 'actor', 'target', 'bookTitle',
+      'author', 'format', 'contentType', 'attach', 'filename', 'line', 'timestamp',
     ];
     for (const key of stringKeys) {
       copyString(key);

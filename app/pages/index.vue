@@ -71,9 +71,11 @@ curl -d <span class="text-primary">"Server backup complete"</span> \
             <code class="font-mono text-default bg-elevated px-1 rounded">/api/webhooks/sonarr</code>,
             <code class="font-mono text-default bg-elevated px-1 rounded">/api/webhooks/radarr</code>,
             <code class="font-mono text-default bg-elevated px-1 rounded">/api/webhooks/prowlarr</code>,
-            <code class="font-mono text-default bg-elevated px-1 rounded">/api/webhooks/zerobyte</code>, and
-            <code class="font-mono text-default bg-elevated px-1 rounded">/api/webhooks/portabase</code>
-            for automatic posters, indexer details, backup summaries, database events, and IMDb/TMDb/TVDb links.
+            <code class="font-mono text-default bg-elevated px-1 rounded">/api/webhooks/zerobyte</code>,
+            <code class="font-mono text-default bg-elevated px-1 rounded">/api/webhooks/portabase</code>, and
+            <code class="font-mono text-default bg-elevated px-1 rounded">/api/webhooks/shelfmark</code>
+            (or root <code class="font-mono text-default bg-elevated px-1 rounded">POST /</code> for Apprise <code class="font-mono text-default bg-elevated px-1 rounded">ntfy://</code>)
+            for automatic posters, indexer details, backup summaries, database events, book requests, and IMDb/TMDb/TVDb links.
           </p>
         </div>
       </div>
@@ -122,11 +124,13 @@ curl -d <span class="text-primary">"Server backup complete"</span> \
             or <strong>Webhook</strong>
             (<code class="font-mono text-default bg-elevated px-1.5 py-0.5 rounded">http://your-server:3000/api/webhooks/sonarr</code>
             / <code class="font-mono text-default bg-elevated px-1.5 py-0.5 rounded">prowlarr</code>).
-            For Zerobyte or Portabase, use
+            For Zerobyte, Portabase, or Shelfmark, use
             <code class="font-mono text-default bg-elevated px-1.5 py-0.5 rounded">/api/webhooks/zerobyte</code>,
             <code class="font-mono text-default bg-elevated px-1.5 py-0.5 rounded">/api/webhooks/portabase</code>,
-            or Portabase's ntfy channel at
-            <code class="font-mono text-default bg-elevated px-1.5 py-0.5 rounded">http://your-server:3000/api</code>.
+            <code class="font-mono text-default bg-elevated px-1.5 py-0.5 rounded">/api/webhooks/shelfmark</code>,
+            Portabase's ntfy channel at
+            <code class="font-mono text-default bg-elevated px-1.5 py-0.5 rounded">http://your-server:3000/api</code>,
+            or Shelfmark's Apprise <code class="font-mono text-default bg-elevated px-1.5 py-0.5 rounded">ntfy://your-server:3000/shelfmark</code> (root <code class="font-mono text-default bg-elevated px-1.5 py-0.5 rounded">POST /</code>).
           </p>
         </div>
         <div class="flex gap-3 text-sm">
@@ -144,7 +148,7 @@ curl -d <span class="text-primary">"Server backup complete"</span> \
 <script setup lang="ts">
 useSeoMeta({
   title: 'AuditArr — Notification Audit Trail',
-  description: 'Persistent notification history for Sonarr, Radarr, Prowlarr, Zerobyte, Portabase, and ntfy.sh-compatible apps.',
+  description: 'Persistent notification history for Sonarr, Radarr, Prowlarr, Zerobyte, Portabase, Shelfmark, and ntfy.sh-compatible apps.',
 });
 
 const copied = ref(false);

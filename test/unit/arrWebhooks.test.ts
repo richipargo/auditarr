@@ -483,4 +483,130 @@ describe('parseArrWebhook', () => {
     expect(testChannel.metadata.tags).toEqual(['portabase', 'test', 'info']);
     expect(() => messageMetadataSchema.parse(testChannel.metadata)).not.toThrow();
   });
+
+  it('parses Shelfmark Apprise JSON and structured book notification webhooks', () => {
+    const created = parseArrWebhook('Shelfmark', {
+      version: '1.0',
+      title: 'New Request',
+      message: 'alice requested "Dune" by Frank Herbert',
+      attachments: [],
+      type: 'info',
+    });
+    expect(created.topic).toBe('shelfmark');
+    expect(created.metadata.title).toBe('New Request: Dune');
+    expect(created.metadata.priority).toBe(3);
+    expect(created.metadata.tags).toEqual(['shelfmark', 'books', 'request']);
+    expect(created.metadata.metadata).toMatchObject({
+      source: 'shelfmark',
+      eventName: 'request_created',
+      level: 'info',
+      status: 'requested',
+      bookTitle: 'Dune',
+      author: 'Frank Herbert',
+      actor: 'alice',
+    });
+    expect(() => messageMetadataSchema.parse(created.metadata)).not.toThrow();
+
+    const approved = parseArrWebhook('shelfmark', {
+      version: '1.0',
+      title: 'Request Approved',
+      message: 'Request for "Project Hail Mary" by Andy Weir was approved.',
+      type: 'success',
+    });
+    expect(approved.metadata.priority).toBe(3);
+    expect(approved.metadata.title).toBe('Request Approved: Project Hail Mary');
+    expect(approved.metadata.tags).toEqual(['shelfmark', 'books', 'request', 'approved']);
+    expect(approved.metadata.metadata).toMatchObject({
+      eventName: 'request_fulfilled',
+      status: 'approved',
+      bookTitle: 'Project Hail Mary',
+      author: 'Andy Weir',
+    });
+    expect(() => messageMetadataSchema.parse(approved.metadata)).not.toThrow();
+
+    const rejected = parseArrWebhook('shelfmark', {
+      version: '1.0',
+      title: 'Request Rejected',
+      message: 'Request for "Example Book" by Jane Doe was rejected.\nNote: Already in library',
+      type: 'warning',
+    });
+    expect(rejected.metadata.priority).toBe(4);
+    expect(rejected.metadata.tags).toEqual(['shelfmark', 'books', 'request', 'rejected']);
+    expect(rejected.metadata.metadata).toMatchObject({
+      eventName: 'request_rejected',
+      status: 'rejected',
+      bookTitle: 'Example Book',
+      author: 'Jane Doe',
+    });
+    expect(rejected.message).toContain('Note: Already in library');
+    expect(() => messageMetadataSchema.parse(rejected.metadata)).not.toThrow();
+
+    const downloaded = parseArrWebhook('shelfmark', {
+      version: '1.0',
+      title: 'Download Complete',
+      message: '"Foundation" by Isaac Asimov downloaded successfully.',
+      type: 'success',
+    });
+    expect(downloaded.metadata.priority).toBe(3);
+    expect(downloaded.metadata.tags).toEqual(['shelfmark', 'books', 'download', 'completed']);
+    expect(downloaded.metadata.metadata).toMatchObject({
+      eventName: 'download_complete',
+      status: 'completed',
+      bookTitle: 'Foundation',
+      author: 'Isaac Asimov',
+    });
+    expect(() => messageMetadataSchema.parse(downloaded.metadata)).not.toThrow();
+
+    const failed = parseArrWebhook('shelfmark', {
+      version: '1.0',
+      title: 'Download Failed',
+      message: 'Failed to download "Hyperion" by Dan Simmons.\nError: HTTP 404',
+      type: 'failure',
+    });
+    expect(failed.metadata.priority).toBe(5);
+    expect(failed.metadata.tags).toEqual(['shelfmark', 'books', 'download', 'failed']);
+    expect(failed.metadata.metadata).toMatchObject({
+      eventName: 'download_failed',
+      status: 'failed',
+      bookTitle: 'Hyperion',
+      author: 'Dan Simmons',
+    });
+    expect(failed.message).toContain('Error: HTTP 404');
+    expect(() => messageMetadataSchema.parse(failed.metadata)).not.toThrow();
+
+    const testNotif = parseArrWebhook('shelfmark', {
+      version: '1.0',
+      title: 'New Request',
+      message: 'Shelfmark requested "Shelfmark Test Notification" by Shelfmark',
+      type: 'info',
+    });
+    expect(testNotif.metadata.priority).toBe(2);
+    expect(testNotif.metadata.title).toBe('Shelfmark Test Notification');
+    expect(testNotif.metadata.tags).toEqual(['shelfmark', 'test']);
+    expect(testNotif.metadata.metadata?.eventName).toBe('test');
+    expect(() => messageMetadataSchema.parse(testNotif.metadata)).not.toThrow();
+
+    const structured = parseArrWebhook('shelfmark', {
+      event: 'download_complete',
+      bookTitle: 'The Hobbit',
+      author: 'J.R.R. Tolkien',
+      username: 'bob',
+      format: 'm4b',
+      content_type: 'Audiobook',
+      source: 'prowlarr',
+      url: 'https://shelfmark.example.com/books/1',
+    });
+    expect(structured.metadata.priority).toBe(3);
+    expect(structured.metadata.click).toBe('https://shelfmark.example.com/books/1');
+    expect(structured.metadata.tags).toEqual(['shelfmark', 'books', 'download', 'completed', 'audiobook']);
+    expect(structured.metadata.metadata).toMatchObject({
+      source: 'prowlarr',
+      bookTitle: 'The Hobbit',
+      author: 'J.R.R. Tolkien',
+      actor: 'bob',
+      format: 'm4b',
+      contentType: 'Audiobook',
+    });
+    expect(() => messageMetadataSchema.parse(structured.metadata)).not.toThrow();
+  });
 });

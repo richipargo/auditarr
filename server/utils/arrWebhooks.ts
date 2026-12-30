@@ -880,6 +880,157 @@ function extractPortabaseWebhook(topic: string, payload: JsonRecord): ParsedWebh
   };
 }
 
+function extractShelfmarkWebhook(topic: string, payload: JsonRecord): ParsedWebhook {
+  const rawTitle = asString(payload.title) ?? asString(payload.subject);
+  const rawMessage = asString(payload.message) ?? asString(payload.body) ?? asString(payload.text);
+  const rawType = asString(payload.type)?.toLowerCase();
+  const firstLine = rawMessage?.split(/\r?\n/)[0]?.trim() ?? '';
+
+  let eventName: string | undefined;
+  let parsedActor: string | undefined;
+  let parsedBookTitle: string | undefined;
+  let parsedAuthor: string | undefined;
+
+  const requestedMatch = firstLine.match(/^(.+?)\s+requested\s+"(.+)"\s+by\s+(.+)$/i);
+  const approvedMatch = firstLine.match(/^Request for "(.+)" by (.+?) was approved\.?$/i);
+  const rejectedMatch = firstLine.match(/^Request for "(.+)" by (.+?) was rejected\.?$/i);
+  const downloadedMatch = firstLine.match(/^"(.+)" by (.+?) downloaded successfully\.?$/i);
+  const failedMatch = firstLine.match(/^Failed to download "(.+)" by (.+?)\.?$/i);
+
+  if (requestedMatch) {
+    parsedActor = requestedMatch[1]?.trim();
+    parsedBookTitle = requestedMatch[2]?.trim();
+    parsedAuthor = requestedMatch[3]?.trim();
+    eventName = parsedBookTitle?.toLowerCase() === 'shelfmark test notification'
+      && parsedActor?.toLowerCase() === 'shelfmark'
+      ? 'test'
+      : 'request_created';
+  }
+  else if (approvedMatch) {
+    eventName = 'request_fulfilled';
+    parsedBookTitle = approvedMatch[1]?.trim();
+    parsedAuthor = approvedMatch[2]?.trim();
+  }
+  else if (rejectedMatch) {
+    eventName = 'request_rejected';
+    parsedBookTitle = rejectedMatch[1]?.trim();
+    parsedAuthor = rejectedMatch[2]?.trim();
+  }
+  else if (downloadedMatch) {
+    eventName = 'download_complete';
+    parsedBookTitle = downloadedMatch[1]?.trim();
+    parsedAuthor = downloadedMatch[2]?.trim();
+  }
+  else if (failedMatch) {
+    eventName = 'download_failed';
+    parsedBookTitle = failedMatch[1]?.trim();
+    parsedAuthor = failedMatch[2]?.trim();
+  }
+  else {
+    eventName = asString(payload.event)?.toLowerCase();
+    if (!eventName && rawTitle) {
+      const titleLower = rawTitle.toLowerCase();
+      if (titleLower.includes('test')) eventName = 'test';
+      else if (titleLower.includes('new request')) eventName = 'request_created';
+      else if (titleLower.includes('request approved')) eventName = 'request_fulfilled';
+      else if (titleLower.includes('request rejected')) eventName = 'request_rejected';
+      else if (titleLower.includes('download complete')) eventName = 'download_complete';
+      else if (titleLower.includes('download failed')) eventName = 'download_failed';
+    }
+  }
+
+  const rich: RichMetadata = {
+    source: asString(payload.source) ?? 'shelfmark',
+  };
+  if (eventName) rich.eventName = eventName;
+  if (rawType) rich.level = rawType;
+
+  const bookTitle = parsedBookTitle ?? asString(payload.bookTitle);
+  const author = parsedAuthor ?? asString(payload.author);
+  const actor = parsedActor ?? asString(payload.username) ?? asString(payload.actor);
+  const format = asString(payload.format);
+  const contentType = asString(payload.contentType) ?? asString(payload.content_type);
+
+  if (bookTitle) rich.bookTitle = bookTitle;
+  if (author) rich.author = author;
+  if (actor) rich.actor = actor;
+  if (format) rich.format = format;
+  if (contentType) rich.contentType = contentType;
+
+  let priority: number;
+  let tags: string[];
+
+  switch (eventName) {
+    case 'test':
+      priority = 2;
+      rich.status = 'test';
+      tags = ['shelfmark', 'test'];
+      break;
+    case 'download_failed':
+      priority = 5;
+      rich.status = 'failed';
+      tags = ['shelfmark', 'books', 'download', 'failed'];
+      break;
+    case 'request_rejected':
+      priority = 4;
+      rich.status = 'rejected';
+      tags = ['shelfmark', 'books', 'request', 'rejected'];
+      break;
+    case 'download_complete':
+      priority = 3;
+      rich.status = 'completed';
+      tags = ['shelfmark', 'books', 'download', 'completed'];
+      break;
+    case 'request_fulfilled':
+      priority = 3;
+      rich.status = 'approved';
+      tags = ['shelfmark', 'books', 'request', 'approved'];
+      break;
+    case 'request_created':
+      priority = 3;
+      rich.status = 'requested';
+      tags = ['shelfmark', 'books', 'request'];
+      break;
+    default:
+      if (rawType === 'failure') priority = 5;
+      else if (rawType === 'warning') priority = 4;
+      else if (rawType === 'info') priority = 2;
+      else priority = 3;
+      tags = ['shelfmark', 'books', ...(rawType ? [rawType] : [])];
+      break;
+  }
+
+  if (rich.contentType && eventName !== 'test') {
+    tags.push(rich.contentType.toLowerCase());
+  }
+
+  const baseTitle = rawTitle ?? 'Shelfmark Notification';
+  let title: string;
+  if (eventName === 'test') {
+    title = 'Shelfmark Test Notification';
+  }
+  else if (rich.bookTitle && !baseTitle.toLowerCase().includes(rich.bookTitle.toLowerCase())) {
+    title = `${baseTitle}: ${rich.bookTitle}`;
+  }
+  else {
+    title = baseTitle;
+  }
+
+  const click = asValidHttpUrl(payload.url) ?? asValidHttpUrl(payload.applicationUrl);
+
+  return {
+    topic,
+    message: rawMessage ?? rawTitle ?? 'Shelfmark notification',
+    metadata: {
+      title,
+      priority,
+      tags: Array.from(new Set(tags)),
+      click,
+      metadata: rich,
+    },
+  };
+}
+
 export function parseArrWebhook(source: string, payload: JsonRecord): ParsedWebhook {
   const topic = normalizeTopic(source);
   if (topic === 'sonarr') return extractSonarrWebhook(topic, payload);
@@ -887,5 +1038,6 @@ export function parseArrWebhook(source: string, payload: JsonRecord): ParsedWebh
   if (topic === 'prowlarr') return extractProwlarrWebhook(topic, payload);
   if (topic === 'zerobyte') return extractZerobyteWebhook(topic, payload);
   if (topic === 'portabase') return extractPortabaseWebhook(topic, payload);
+  if (topic === 'shelfmark') return extractShelfmarkWebhook(topic, payload);
   return extractGenericWebhook(topic, payload);
 }

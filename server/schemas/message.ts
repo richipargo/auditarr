@@ -81,6 +81,11 @@ export const richMetadataSchema = z.object({
   actor: z.string().optional(),
   target: z.string().optional(),
 
+  bookTitle: z.string().optional(),
+  author: z.string().optional(),
+  format: z.string().optional(),
+  contentType: z.string().optional(),
+
   attach: z.url().optional(),
   filename: z.string().optional(),
   line: z.string().optional(),

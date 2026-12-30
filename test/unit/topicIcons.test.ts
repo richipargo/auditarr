@@ -17,6 +17,7 @@ describe('topicIcons', () => {
     expect(getTopicIcon('RADARR')).toBe('i-simple-icons-radarr');
     expect(getTopicIcon('Zerobyte')).toBe('i-lucide-cloud-backup');
     expect(getTopicIcon('Portabase')).toBe('i-lucide-database-backup');
+    expect(getTopicIcon('Shelfmark')).toBe('i-lucide-book-marked');
   });
 
   it('falls back to the default icon for unknown topics', () => {
@@ -30,6 +31,7 @@ describe('topicIcons', () => {
     expect(getTopicColor('Sonarr')).toBe('info');
     expect(getTopicColor('Zerobyte')).toBe('info');
     expect(getTopicColor('Portabase')).toBe('secondary');
+    expect(getTopicColor('Shelfmark')).toBe('success');
     expect(getTopicColor('unknown-service')).toBe('primary');
   });
 });

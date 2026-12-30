@@ -40,6 +40,7 @@ describe('API handlers integration', () => {
     holder.db = drizzle(client, { schema });
 
     const [
+      postRootSlash,
       postRoot,
       postTopic,
       getTopic,
@@ -54,6 +55,7 @@ describe('API handlers integration', () => {
       postWebhook,
       retentionMod,
     ] = await Promise.all([
+      import('../../server/routes/index.post').then(m => m.default),
       import('../../server/api/index.post').then(m => m.default),
       import('../../server/api/[topic].post').then(m => m.default),
       import('../../server/api/[topic].get').then(m => m.default),
@@ -83,6 +85,7 @@ describe('API handlers integration', () => {
     router.get('/api/stream', getStream);
     router.get('/api/export', getExport);
     router.post('/api/webhooks/:source', postWebhook);
+    router.post('/', postRootSlash);
     router.post('/api', postRoot);
     router.post('/api/:topic', postTopic);
     router.get('/api/:topic', getTopic);
@@ -423,6 +426,70 @@ describe('API handlers integration', () => {
     expect(rootMsg.title).toBe('Backup Notification');
     expect(rootMsg.priority).toBe(5);
     expect(rootMsg.tags).toEqual(['floppy_disk', 'rotating_light']);
+  });
+
+  it('ingests native Shelfmark webhooks and supports POST / root Apprise ntfy publish', async () => {
+    const completeRes = await fetch(`${baseUrl}/api/webhooks/shelfmark`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        version: '1.0',
+        title: 'Download Complete',
+        message: '"Dune" by Frank Herbert downloaded successfully.',
+        attachments: [],
+        type: 'success',
+      }),
+    });
+    expect(completeRes.status).toBe(200);
+    const completeMsg = await completeRes.json();
+    expect(completeMsg.topic).toBe('shelfmark');
+    expect(completeMsg.title).toBe('Download Complete: Dune');
+    expect(completeMsg.priority).toBe(3);
+    expect(completeMsg.metadata).toMatchObject({
+      source: 'shelfmark',
+      eventName: 'download_complete',
+      bookTitle: 'Dune',
+      author: 'Frank Herbert',
+      status: 'completed',
+    });
+
+    const failedRes = await fetch(`${baseUrl}/api/webhooks/shelfmark`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        version: '1.0',
+        title: 'Download Failed',
+        message: 'Failed to download "Hyperion" by Dan Simmons.\nError: Connection timeout',
+        type: 'failure',
+      }),
+    });
+    expect(failedRes.status).toBe(200);
+    const failedMsg = await failedRes.json();
+    expect(failedMsg.priority).toBe(5);
+    expect(failedMsg.metadata?.status).toBe('failed');
+
+    const appriseRootRes = await fetch(`${baseUrl}/`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Icon': 'https://raw.githubusercontent.com/calibrain/shelfmark/main/src/frontend/public/logo.png',
+        'X-Priority': 'high',
+      },
+      body: JSON.stringify({
+        topic: 'shelfmark',
+        title: 'Download Complete',
+        message: '"Dune" by Frank Herbert downloaded successfully.',
+      }),
+    });
+    expect(appriseRootRes.status).toBe(200);
+    const appriseMsg = await appriseRootRes.json();
+    expect(appriseMsg.topic).toBe('shelfmark');
+    expect(appriseMsg.title).toBe('Download Complete');
+    expect(appriseMsg.priority).toBe(4);
+    expect(appriseMsg.icon).toBe('https://raw.githubusercontent.com/calibrain/shelfmark/main/src/frontend/public/logo.png');
+
+    const filtered = await (await fetch(`${baseUrl}/api/messages?topic=shelfmark`)).json();
+    expect(filtered.total).toBe(3);
   });
 
   it('filters by priority, minPriority, exact tag (json_each), and exports JSON/CSV', async () => {

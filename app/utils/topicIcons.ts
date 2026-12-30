@@ -59,6 +59,9 @@ export const topicIcons: Record<string, string> = {
   zerobyte: 'i-lucide-cloud-backup',
   portabase: 'i-lucide-database-backup',
 
+  // Books & reading
+  shelfmark: 'i-lucide-book-marked',
+
   // Fallback
   default: DEFAULT_TOPIC_ICON,
 };
@@ -115,6 +118,9 @@ export const topicColors: Record<string, TopicColor> = {
   // Backups & databases
   zerobyte: 'info',
   portabase: 'secondary',
+
+  // Books & reading
+  shelfmark: 'success',
 
   // Fallback
   default: DEFAULT_TOPIC_COLOR,
