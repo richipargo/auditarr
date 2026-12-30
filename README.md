@@ -47,7 +47,7 @@ npm run preview
 
 ## Docker Deployment
 
-NuxtHub stores the SQLite database at `/app/data/db/sqlite.db` inside the container, so mount your persistent volume at `/app/data`.
+NuxtHub stores the SQLite database at `/app/data/db/sqlite.db` inside the container, so mount your persistent volume at `/app/data`. The production image uses `node:22-bookworm-slim` with a standalone `_hub_migrations`-compatible migration runner (`scripts/migrate.mjs`) and bundled offline icons.
 
 ```bash
 docker run -d \

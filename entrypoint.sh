@@ -11,9 +11,9 @@ if [ -d "/app/data" ]; then
   chmod -R 755 /app/data 2>/dev/null || true
 fi
 
-# Initialize/upgrade database schema (idempotent - safe to run on every start)
+# Initialize/upgrade database schema using the standalone _hub_migrations-compatible runner
 echo "Checking database migrations..."
-gosu node npx nuxt db migrate
+gosu node node /app/scripts/migrate.mjs
 
 # Drop privileges to node user and execute the application
 exec gosu node "$@"

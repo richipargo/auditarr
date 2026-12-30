@@ -1,8 +1,21 @@
 import { existsSync } from 'node:fs';
+import { topicIcons } from './app/utils/topicIcons';
 
 const isProd = process.env.NODE_ENV === 'production';
 const hasPackage = (pkg: string) =>
   existsSync(new URL(`./node_modules/${pkg}/package.json`, import.meta.url));
+
+const ICON_PREFIXES = ['simple-icons', 'heroicons', 'lucide'] as const;
+function toIconifyName(icon: string): string {
+  for (const prefix of ICON_PREFIXES) {
+    const token = `i-${prefix}-`;
+    if (icon.startsWith(token)) {
+      return `${prefix}:${icon.slice(token.length)}`;
+    }
+  }
+  return icon;
+}
+const topicIconNames = [...new Set(Object.values(topicIcons).map(toIconifyName))];
 
 // https://nuxt.com/docs/api/configuration/nuxt-config
 export default defineNuxtConfig({
@@ -38,13 +51,18 @@ export default defineNuxtConfig({
     upstreamTimeoutMs: 5000,
   },
   icon: {
-    serverBundle: {
-      collections: ['heroicons', 'lucide', 'simple-icons'],
-    },
+    collections: ['heroicons', 'lucide', 'simple-icons'],
+    provider: 'none',
+    serverBundle: false,
     clientBundle: {
       scan: true,
+      icons: topicIconNames,
       sizeLimitKb: 512,
     },
+  },
+  sourcemap: {
+    server: false,
+    client: false,
   },
   compatibilityDate: '2025-07-15',
   nitro: {

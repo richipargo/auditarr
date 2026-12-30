@@ -29,10 +29,11 @@ Note: set `NUXT_TELEMETRY_DISABLED=1` in non-interactive shells if `nuxt prepare
 
 ## Docker Deployment
 
-- `Dockerfile` uses a multi-stage `node:22-bookworm` build with `WORKDIR /app`.
+- `Dockerfile` uses a multi-stage build (`node:22-bookworm` builder, `node:22-bookworm-slim` runner) with `WORKDIR /app` and no root `node_modules` in the runner stage.
 - NuxtHub resolves `hub: { db: 'sqlite', dir: 'data' }` to `<rootDir>/data/db/sqlite.db` (`/app/data/db/sqlite.db` in Docker).
-- `docker-compose.yml` mounts `./data:/app/data` and `entrypoint.sh` creates/chowns `/app/data/db`, runs `gosu node npx nuxt db migrate`, then execs `gosu node node .output/server/index.mjs`.
+- `docker-compose.yml` mounts `./data:/app/data` and `entrypoint.sh` creates/chowns `/app/data/db`, runs `gosu node node /app/scripts/migrate.mjs` (`_hub_migrations`-compatible, using bundled `.output/server/node_modules/@libsql/client`), then execs `gosu node node .output/server/index.mjs`.
 - `Dockerfile` `HEALTHCHECK` probes `GET /api/health`.
+- Icons are bundled into the client bundle (`provider: 'none'`, `serverBundle: false`, scanning templates plus dynamic `topicIcons`), and production sourcemaps are disabled.
 - Dev-only modules are loaded only when installed (`@nuxt/eslint` is loaded whenever installed so `nuxt prepare` generates `.nuxt/eslint.config.mjs`; `@nuxt/a11y` and `@nuxt/test-utils/module` are also skipped when `NODE_ENV=production`).
 - `drizzle-orm`, `@libsql/client`, `consola`, `@iconify-json/lucide`, and `@iconify-json/simple-icons` are runtime `dependencies`.
 
