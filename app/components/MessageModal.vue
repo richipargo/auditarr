@@ -295,6 +295,41 @@
             </div>
           </div>
         </div>
+        <!-- Footer -->
+        <template #footer>
+          <div class="flex items-center justify-end gap-2">
+            <template v-if="confirmingDelete">
+              <span class="text-sm text-muted mr-auto">Delete this message permanently?</span>
+              <UButton
+                color="neutral"
+                variant="ghost"
+                size="sm"
+                @click="confirmingDelete = false"
+              >
+                Cancel
+              </UButton>
+              <UButton
+                color="error"
+                variant="solid"
+                size="sm"
+                icon="i-heroicons-trash"
+                @click="confirmDelete"
+              >
+                Confirm delete
+              </UButton>
+            </template>
+            <UButton
+              v-else
+              color="error"
+              variant="ghost"
+              size="sm"
+              icon="i-heroicons-trash"
+              @click="confirmingDelete = true"
+            >
+              Delete
+            </UButton>
+          </div>
+        </template>
       </UCard>
     </template>
   </UModal>
@@ -313,6 +348,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   'update:modelValue': [value: boolean];
+  delete: [id: string];
 }>();
 
 const toast = useToast();
@@ -324,11 +360,24 @@ const isOpen = computed({
 
 const failedImages = ref<Set<string>>(new Set());
 const runningActionIndex = ref<number | null>(null);
+const confirmingDelete = ref(false);
 
 watch(() => props.message.id, () => {
   failedImages.value = new Set();
   runningActionIndex.value = null;
+  confirmingDelete.value = false;
 });
+
+watch(() => props.modelValue, (open) => {
+  if (!open) {
+    confirmingDelete.value = false;
+  }
+});
+
+const confirmDelete = () => {
+  confirmingDelete.value = false;
+  emit('delete', props.message.id);
+};
 
 const hasRichMetadata = computed(() => {
   const metadata = props.message.metadata;

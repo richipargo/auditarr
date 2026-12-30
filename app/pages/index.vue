@@ -51,10 +51,13 @@ curl -d <span class="text-primary">"Server backup complete"</span> \
       <div class="flex gap-4">
         <UIcon name="i-heroicons-bell" class="w-5 h-5 text-primary flex-shrink-0 mt-0.5" />
         <div>
-          <h3 class="font-medium text-highlighted">Drop-in ntfy.sh replacement</h3>
+          <h3 class="font-medium text-highlighted">Drop-in ntfy.sh &amp; native *arr webhooks</h3>
           <p class="text-sm text-muted mt-1">
-            Point Sonarr, Radarr, or anything that speaks ntfy at your AuditArr URL.
-            No client changes needed.
+            Point ntfy clients at <code class="font-mono text-default bg-elevated px-1 rounded">/api/{topic}</code>,
+            or configure native Sonarr/Radarr webhooks at
+            <code class="font-mono text-default bg-elevated px-1 rounded">/api/webhooks/sonarr</code> and
+            <code class="font-mono text-default bg-elevated px-1 rounded">/api/webhooks/radarr</code>
+            for automatic posters, custom formats, and IMDb/TMDb/TVDb links.
           </p>
         </div>
       </div>
@@ -98,8 +101,10 @@ curl -d <span class="text-primary">"Server backup complete"</span> \
         <div class="flex gap-3 text-sm">
           <span class="font-mono text-dimmed w-6 flex-shrink-0">2.</span>
           <p class="text-muted">
-            In Sonarr/Radarr: Settings → Connect → Add ntfy notification.
-            Set URL to <code class="font-mono text-default bg-elevated px-1.5 py-0.5 rounded">http://your-server:3000/api/sonarr</code>.
+            In Sonarr/Radarr: Settings → Connect → Add <strong>ntfy</strong>
+            (<code class="font-mono text-default bg-elevated px-1.5 py-0.5 rounded">http://your-server:3000/api/sonarr</code>)
+            or <strong>Webhook</strong>
+            (<code class="font-mono text-default bg-elevated px-1.5 py-0.5 rounded">http://your-server:3000/api/webhooks/sonarr</code>).
           </p>
         </div>
         <div class="flex gap-3 text-sm">

@@ -1,12 +1,30 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, afterEach } from 'vitest';
+import { createEvent } from 'h3';
+import { IncomingMessage, ServerResponse } from 'node:http';
+import { Socket } from 'node:net';
 import {
   RequestValidationError,
   extractJsonMessageText,
   extractMetadataFromRequest,
+  isAuthConfigured,
   normalizeTopic,
   parseDateRangeBound,
   parsePriority,
+  sendUnauthorized,
+  verifyOptionalApiAuth,
+  verifyOptionalReadAuth,
 } from '../../server/utils/ntfy';
+import { messageFiltersSchema } from '../../server/schemas/message';
+
+function makeEvent(url: string, headers: Record<string, string> = {}) {
+  const socket = new Socket();
+  const req = new IncomingMessage(socket);
+  req.url = url;
+  req.method = 'POST';
+  req.headers = headers;
+  const res = new ServerResponse(req);
+  return createEvent(req, res);
+}
 
 describe('normalizeTopic', () => {
   it('trims and lowercases valid topics', () => {
@@ -102,5 +120,60 @@ describe('parseDateRangeBound', () => {
     expect(() => parseDateRangeBound('not-a-date', 'start')).toThrow(RequestValidationError);
     expect(() => parseDateRangeBound('2026-02-31', 'end')).toThrow(RequestValidationError);
     expect(() => parseDateRangeBound('   ', 'start')).toThrow(RequestValidationError);
+  });
+});
+
+describe('auth helpers', () => {
+  afterEach(() => {
+    delete process.env.AUDITARR_API_TOKEN;
+    delete process.env.NUXT_API_TOKEN;
+    delete process.env.AUDITARR_BASIC_USER;
+    delete process.env.AUDITARR_BASIC_PASSWORD;
+    delete process.env.AUDITARR_PROTECT_READS;
+  });
+
+  it('allows requests when no auth is configured', () => {
+    const event = makeEvent('/api/test');
+    expect(isAuthConfigured(event)).toBe(false);
+    expect(verifyOptionalApiAuth(event)).toBe(true);
+    expect(verifyOptionalReadAuth(event)).toBe(true);
+  });
+
+  it('supports Basic user:pass and sets WWW-Authenticate header on unauthorized', () => {
+    process.env.AUDITARR_BASIC_USER = 'admin';
+    process.env.AUDITARR_BASIC_PASSWORD = 'secret';
+
+    const okHeader = `Basic ${Buffer.from('admin:secret').toString('base64')}`;
+    const badHeader = `Basic ${Buffer.from('admin:wrong').toString('base64')}`;
+
+    expect(isAuthConfigured(makeEvent('/api/test'))).toBe(true);
+    expect(verifyOptionalApiAuth(makeEvent('/api/test', { authorization: okHeader }))).toBe(true);
+    expect(verifyOptionalApiAuth(makeEvent('/api/test', { authorization: badHeader }))).toBe(false);
+
+    const unauthEvent = makeEvent('/api/test');
+    const body = sendUnauthorized(unauthEvent);
+    expect(body).toEqual({ error: 'Unauthorized' });
+    expect(unauthEvent.node.res.statusCode).toBe(401);
+    expect(unauthEvent.node.res.getHeader('www-authenticate')).toBe('Basic realm="AuditArr"');
+  });
+
+  it('supports ntfy token-via-Basic and optional read protection', () => {
+    process.env.AUDITARR_API_TOKEN = 'tok-123';
+    process.env.AUDITARR_PROTECT_READS = 'true';
+
+    const emptyUserBasic = `Basic ${Buffer.from(':tok-123').toString('base64')}`;
+    const tkUserBasic = `Basic ${Buffer.from('tk:tok-123').toString('base64')}`;
+    const wrongUserBasic = `Basic ${Buffer.from('bob:tok-123').toString('base64')}`;
+
+    expect(verifyOptionalReadAuth(makeEvent('/api/messages'))).toBe(false);
+    expect(verifyOptionalReadAuth(makeEvent('/api/messages', { authorization: emptyUserBasic }))).toBe(true);
+    expect(verifyOptionalReadAuth(makeEvent('/api/messages', { authorization: tkUserBasic }))).toBe(true);
+    expect(verifyOptionalReadAuth(makeEvent('/api/messages', { authorization: wrongUserBasic }))).toBe(false);
+  });
+
+  it('treats empty string priority query params as undefined', () => {
+    const parsed = messageFiltersSchema.parse({ priority: '', minPriority: '' });
+    expect(parsed.priority).toBeUndefined();
+    expect(parsed.minPriority).toBeUndefined();
   });
 });

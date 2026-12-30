@@ -3,10 +3,14 @@ import { desc, eq } from 'drizzle-orm';
 import { defineEventHandler, getQuery, getRouterParam, setResponseStatus, type H3Event } from 'h3';
 import { messagesArraySchema, topicMessagesQuerySchema } from '../schemas/message';
 import { toMessageResponseList } from '../utils/messages';
-import { RequestValidationError, normalizeTopic } from '../utils/ntfy';
+import { RequestValidationError, normalizeTopic, sendUnauthorized, verifyOptionalReadAuth } from '../utils/ntfy';
 
 export default defineEventHandler(async (event: H3Event) => {
   try {
+    if (!verifyOptionalReadAuth(event)) {
+      return sendUnauthorized(event);
+    }
+
     const rawTopic = getRouterParam(event, 'topic');
     if (!rawTopic) {
       setResponseStatus(event, 400);

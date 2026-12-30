@@ -19,7 +19,8 @@
     "test:nuxt": "vitest run --project nuxt",
     "db:generate": "nuxt db generate",
     "db:migrate": "nuxt db migrate",
-    "db:seed": "nuxt task run db:seed"
+    "db:seed": "nuxt task run db:seed",
+    "db:prune": "nuxt task run db:prune"
   },
   "dependencies": {
     "@iconify-json/heroicons": "^1.2.3",

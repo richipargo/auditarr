@@ -1,12 +1,17 @@
 import { db, schema } from '@nuxthub/db';
-import { and, desc, eq, gte, like, lte, or, sql } from 'drizzle-orm';
+import { desc, gte, sql } from 'drizzle-orm';
 import { defineEventHandler, getQuery, setResponseStatus, type H3Event } from 'h3';
 import { messageFiltersSchema, messagesPageSchema } from '../schemas/message';
 import { toMessageResponseList } from '../utils/messages';
-import { RequestValidationError, parseDateRangeBound } from '../utils/ntfy';
+import { buildMessageFilterConditions, combineFilterConditions } from '../utils/filters';
+import { RequestValidationError, sendUnauthorized, verifyOptionalReadAuth } from '../utils/ntfy';
 
 export default defineEventHandler(async (event: H3Event) => {
   try {
+    if (!verifyOptionalReadAuth(event)) {
+      return sendUnauthorized(event);
+    }
+
     const parsedQuery = messageFiltersSchema.safeParse(getQuery(event));
     if (!parsedQuery.success) {
       setResponseStatus(event, 400);
@@ -14,38 +19,8 @@ export default defineEventHandler(async (event: H3Event) => {
     }
 
     const filters = parsedQuery.data;
-    const conditions = [];
-
-    if (filters.topic) {
-      const normalizedTopic = filters.topic.trim().toLowerCase();
-      if (normalizedTopic && normalizedTopic !== 'all') {
-        conditions.push(eq(schema.messages.topic, normalizedTopic));
-      }
-    }
-
-    if (filters.search) {
-      const trimmedSearch = filters.search.trim();
-      if (trimmedSearch) {
-        const searchPattern = `%${trimmedSearch}%`;
-        conditions.push(
-          or(
-            like(schema.messages.message, searchPattern),
-            like(schema.messages.topic, `%${trimmedSearch.toLowerCase()}%`),
-            like(schema.messages.title, searchPattern),
-          ),
-        );
-      }
-    }
-
-    if (filters.startDate) {
-      conditions.push(gte(schema.messages.createdAt, parseDateRangeBound(filters.startDate, 'start')));
-    }
-
-    if (filters.endDate) {
-      conditions.push(lte(schema.messages.createdAt, parseDateRangeBound(filters.endDate, 'end')));
-    }
-
-    const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
+    const conditions = buildMessageFilterConditions(filters);
+    const whereClause = combineFilterConditions(conditions);
     const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
 
     const rowsQuery = db

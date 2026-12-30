@@ -1,5 +1,13 @@
 import { ref, computed } from 'vue';
-import { fetchMessages, fetchTopics, type MessageResponse, type MessageFilters } from '~/utils/api';
+import {
+  deleteMessage,
+  deleteMessages,
+  fetchMessages,
+  fetchTags,
+  fetchTopics,
+  type MessageFilters,
+  type MessageResponse,
+} from '~/utils/api';
 
 /**
  * Composable for managing paginated messages state and fetching
@@ -7,6 +15,7 @@ import { fetchMessages, fetchTopics, type MessageResponse, type MessageFilters }
 export function useMessages(defaultLimit = 50) {
   const messages = ref<MessageResponse[]>([]);
   const topics = ref<string[]>([]);
+  const tags = ref<string[]>([]);
   const total = ref(0);
   const limit = ref(defaultLimit);
   const offset = ref(0);
@@ -77,19 +86,54 @@ export function useMessages(defaultLimit = 50) {
   }
 
   /**
-   * Refresh both messages and topics
+   * Load all available tags
+   */
+  async function loadTags() {
+    try {
+      tags.value = await fetchTags();
+    }
+    catch (e) {
+      console.error('Error fetching tags:', e);
+      tags.value = [];
+    }
+  }
+
+  /**
+   * Refresh messages, topics, and tags
    */
   async function refresh(filters: Partial<MessageFilters> = {}) {
     await Promise.all([
       loadTopics(),
+      loadTags(),
       loadMessages(filters),
     ]);
+  }
+
+  /**
+   * Delete a single message and refresh state
+   */
+  async function removeMessage(id: string, filters: Partial<MessageFilters> = {}) {
+    await deleteMessage(id);
+    await refresh(filters);
+  }
+
+  /**
+   * Bulk delete messages and refresh state
+   */
+  async function clearMessages(
+    options: { topic?: string; olderThanDays?: number; all?: boolean; ids?: Array<string | number> },
+    filters: Partial<MessageFilters> = {},
+  ): Promise<number> {
+    const result = await deleteMessages(options);
+    await refresh(filters);
+    return result.deletedCount;
   }
 
   return {
     // State
     messages,
     topics,
+    tags,
     total,
     limit,
     offset,
@@ -104,7 +148,10 @@ export function useMessages(defaultLimit = 50) {
     // Methods
     loadMessages,
     loadTopics,
+    loadTags,
     refresh,
+    removeMessage,
+    clearMessages,
   };
 }
 

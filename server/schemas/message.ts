@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+const emptyToUndefined = (val: unknown) => (val === '' || val === null ? undefined : val);
+
 // ntfy.sh action schema
 export const actionSchema = z.object({
   action: z.string(),
@@ -98,17 +100,57 @@ export const messagesPageSchema = z.object({
   recentCount: z.number().int().min(0),
 });
 
-// Topics array
+// Topics and tags arrays
 export const topicsArraySchema = z.array(z.string());
+export const tagsArraySchema = z.array(z.string());
 
 // Message filters schema (query parameters)
 export const messageFiltersSchema = z.object({
   topic: z.string().optional(),
   search: z.string().optional(),
+  tag: z.string().optional(),
+  priority: z.preprocess(emptyToUndefined, z.coerce.number().int().min(1).max(5).optional()),
+  minPriority: z.preprocess(emptyToUndefined, z.coerce.number().int().min(1).max(5).optional()),
   startDate: z.string().optional(),
   endDate: z.string().optional(),
   limit: z.coerce.number().int().min(1).max(500).default(50),
   offset: z.coerce.number().int().min(0).default(0),
+});
+
+// Export query schema (same filters + format + larger row limit)
+export const exportQuerySchema = z.object({
+  topic: z.string().optional(),
+  search: z.string().optional(),
+  tag: z.string().optional(),
+  priority: z.preprocess(emptyToUndefined, z.coerce.number().int().min(1).max(5).optional()),
+  minPriority: z.preprocess(emptyToUndefined, z.coerce.number().int().min(1).max(5).optional()),
+  startDate: z.string().optional(),
+  endDate: z.string().optional(),
+  format: z.enum(['json', 'csv']).default('json'),
+  limit: z.coerce.number().int().min(1).max(10000).default(5000),
+});
+
+// Bulk delete query and body schemas
+export const deleteMessagesQuerySchema = z.object({
+  topic: z.string().optional(),
+  olderThanDays: z.preprocess(emptyToUndefined, z.coerce.number().int().positive().optional()),
+  all: z.preprocess(
+    val => (val === 'true' || val === '1' || val === true ? true : undefined),
+    z.boolean().optional(),
+  ),
+});
+
+export const deleteMessagesBodySchema = z.object({
+  ids: z.array(z.coerce.number().int().positive()).min(1).max(500),
+});
+
+// Health response schema
+export const healthResponseSchema = z.object({
+  status: z.enum(['ok', 'error']),
+  database: z.enum(['connected', 'disconnected']),
+  messageCount: z.number().int().min(0).optional(),
+  uptimeSeconds: z.number().min(0),
+  timestamp: z.string(),
 });
 
 // Topic messages query parameters
@@ -127,5 +169,9 @@ export type MessageMetadata = z.infer<typeof messageMetadataSchema>;
 export type MessageResponse = z.infer<typeof messageResponseSchema>;
 export type MessagesPage = z.infer<typeof messagesPageSchema>;
 export type MessageFilters = z.infer<typeof messageFiltersSchema>;
+export type ExportQuery = z.infer<typeof exportQuerySchema>;
+export type DeleteMessagesQuery = z.infer<typeof deleteMessagesQuerySchema>;
+export type DeleteMessagesBody = z.infer<typeof deleteMessagesBodySchema>;
+export type HealthResponse = z.infer<typeof healthResponseSchema>;
 export type TopicMessagesQuery = z.infer<typeof topicMessagesQuerySchema>;
 export type PriorityName = z.infer<typeof priorityNameSchema>;

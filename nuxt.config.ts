@@ -25,6 +25,17 @@ export default defineNuxtConfig({
   css: ['~/assets/css/main.css'],
   runtimeConfig: {
     apiToken: '',
+    basicUser: '',
+    basicPassword: '',
+    protectReads: false,
+    retentionDays: 0,
+    maxMessages: 0,
+    upstreamUrl: '',
+    upstreamToken: '',
+    upstreamUser: '',
+    upstreamPassword: '',
+    upstreamTopics: '',
+    upstreamTimeoutMs: 5000,
   },
   icon: {
     serverBundle: {
@@ -39,6 +50,9 @@ export default defineNuxtConfig({
   nitro: {
     experimental: {
       tasks: true,
+    },
+    scheduledTasks: {
+      '0 3 * * *': ['db:prune'],
     },
   },
   hub: {

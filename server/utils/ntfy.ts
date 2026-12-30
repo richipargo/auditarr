@@ -1,6 +1,6 @@
 import { timingSafeEqual } from 'node:crypto';
 import type { H3Event } from 'h3';
-import { getHeader, getQuery } from 'h3';
+import { getHeader, getQuery, setHeader, setResponseStatus } from 'h3';
 import type { MessageMetadata, RichMetadata } from '../schemas/message';
 
 export const MAX_BODY_BYTES = 1024 * 1024; // 1 MB
@@ -274,36 +274,107 @@ export function parseDateRangeBound(value: string, bound: 'start' | 'end'): Date
   return parsed;
 }
 
-function getConfiguredApiToken(event: H3Event): string {
-  const runtimeConfigFn = (globalThis as { useRuntimeConfig?: (e?: H3Event) => { apiToken?: string } }).useRuntimeConfig;
-  const runtimeToken = runtimeConfigFn ? runtimeConfigFn(event)?.apiToken : undefined;
-  return (runtimeToken || process.env.NUXT_API_TOKEN || process.env.AUDITARR_API_TOKEN || '').trim();
+interface AuthRuntimeConfig {
+  apiToken?: string;
+  basicUser?: string;
+  basicPassword?: string;
+  protectReads?: boolean | string;
+}
+
+interface ResolvedAuthConfig {
+  apiToken: string;
+  basicUser: string;
+  basicPassword: string;
+  protectReads: boolean;
+}
+
+function getAuthConfig(event: H3Event): ResolvedAuthConfig {
+  const runtimeConfigFn = (globalThis as { useRuntimeConfig?: (e?: H3Event) => AuthRuntimeConfig }).useRuntimeConfig;
+  const rc = runtimeConfigFn ? runtimeConfigFn(event) : undefined;
+
+  const apiToken = (rc?.apiToken || process.env.NUXT_API_TOKEN || process.env.AUDITARR_API_TOKEN || '').trim();
+  const basicUser = (rc?.basicUser || process.env.NUXT_BASIC_USER || process.env.AUDITARR_BASIC_USER || '').trim();
+  const basicPassword = (rc?.basicPassword || process.env.NUXT_BASIC_PASSWORD || process.env.AUDITARR_BASIC_PASSWORD || '').trim();
+  const rawProtect = rc?.protectReads ?? process.env.NUXT_PROTECT_READS ?? process.env.AUDITARR_PROTECT_READS;
+  const protectReads = rawProtect === true || rawProtect === 'true' || rawProtect === '1';
+
+  return { apiToken, basicUser, basicPassword, protectReads };
+}
+
+function safeEqual(a: string, b: string): boolean {
+  const bufA = Buffer.from(a, 'utf8');
+  const bufB = Buffer.from(b, 'utf8');
+  if (bufA.length !== bufB.length) {
+    return false;
+  }
+  return timingSafeEqual(bufA, bufB);
+}
+
+const BASIC_TOKEN_USERNAMES = new Set(['', 'tk', 'token', 'auditarr']);
+
+export function isAuthConfigured(event: H3Event): boolean {
+  const cfg = getAuthConfig(event);
+  return Boolean(cfg.apiToken || (cfg.basicUser && cfg.basicPassword));
 }
 
 export function verifyOptionalApiAuth(event: H3Event): boolean {
-  const expected = getConfiguredApiToken(event);
-  if (!expected) {
+  const cfg = getAuthConfig(event);
+  const hasToken = Boolean(cfg.apiToken);
+  const hasBasic = Boolean(cfg.basicUser && cfg.basicPassword);
+
+  if (!hasToken && !hasBasic) {
     return true;
   }
 
   const authHeader = getHeader(event, 'authorization');
-  let provided: string;
-  if (authHeader && authHeader.toLowerCase().startsWith('bearer ')) {
-    provided = authHeader.slice(7).trim();
+  if (authHeader) {
+    const lower = authHeader.toLowerCase();
+    if (lower.startsWith('bearer ')) {
+      const provided = authHeader.slice(7).trim();
+      return hasToken && Boolean(provided) && safeEqual(cfg.apiToken, provided);
+    }
+    if (lower.startsWith('basic ')) {
+      const encoded = authHeader.slice(6).trim();
+      if (!encoded) return false;
+      const decoded = Buffer.from(encoded, 'base64').toString('utf8');
+      const colonIdx = decoded.indexOf(':');
+      if (colonIdx === -1) return false;
+      const user = decoded.slice(0, colonIdx);
+      const pass = decoded.slice(colonIdx + 1);
+      if (hasBasic && safeEqual(cfg.basicUser, user) && safeEqual(cfg.basicPassword, pass)) {
+        return true;
+      }
+      if (hasToken && BASIC_TOKEN_USERNAMES.has(user.toLowerCase()) && safeEqual(cfg.apiToken, pass)) {
+        return true;
+      }
+      return false;
+    }
   }
-  else {
+
+  if (hasToken) {
     const query = normalizeQueryKeys(getQuery(event));
-    provided = asString(query.auth) ?? '';
+    const queryToken = asString(query.auth) ?? '';
+    if (queryToken && safeEqual(cfg.apiToken, queryToken)) {
+      return true;
+    }
   }
 
-  if (!provided) {
-    return false;
-  }
+  return false;
+}
 
-  const expectedBuf = Buffer.from(expected, 'utf8');
-  const providedBuf = Buffer.from(provided, 'utf8');
-  if (expectedBuf.length !== providedBuf.length) {
-    return false;
+export function verifyOptionalReadAuth(event: H3Event): boolean {
+  const cfg = getAuthConfig(event);
+  if (!cfg.protectReads) {
+    return true;
   }
-  return timingSafeEqual(expectedBuf, providedBuf);
+  return verifyOptionalApiAuth(event);
+}
+
+export function sendUnauthorized(event: H3Event): { error: string } {
+  const cfg = getAuthConfig(event);
+  setResponseStatus(event, 401);
+  if (cfg.basicUser && cfg.basicPassword) {
+    setHeader(event, 'WWW-Authenticate', 'Basic realm="AuditArr"');
+  }
+  return { error: 'Unauthorized' };
 }

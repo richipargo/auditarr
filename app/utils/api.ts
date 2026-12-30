@@ -2,15 +2,44 @@ import {
   messageResponseSchema,
   messagesArraySchema,
   messagesPageSchema,
+  tagsArraySchema,
   topicsArraySchema,
   type Action,
+  type DeleteMessagesQuery,
+  type ExportQuery,
+  type HealthResponse,
   type MessageFilters,
   type MessageResponse,
   type MessagesPage,
   type RichMetadata,
 } from '../../server/schemas/message';
 
-export type { Action, MessageFilters, MessageResponse, MessagesPage, RichMetadata };
+export type {
+  Action,
+  DeleteMessagesQuery,
+  ExportQuery,
+  HealthResponse,
+  MessageFilters,
+  MessageResponse,
+  MessagesPage,
+  RichMetadata,
+};
+
+function buildFilterQuery(filters: Partial<MessageFilters> = {}): Record<string, string | number> {
+  const query: Record<string, string | number> = {};
+
+  if (filters.topic) query.topic = filters.topic;
+  if (filters.search) query.search = filters.search;
+  if (filters.tag) query.tag = filters.tag;
+  if (filters.priority !== undefined) query.priority = filters.priority;
+  if (filters.minPriority !== undefined) query.minPriority = filters.minPriority;
+  if (filters.startDate) query.startDate = filters.startDate;
+  if (filters.endDate) query.endDate = filters.endDate;
+  if (filters.limit !== undefined) query.limit = filters.limit;
+  if (filters.offset !== undefined) query.offset = filters.offset;
+
+  return query;
+}
 
 /**
  * Fetch all topics with type validation
@@ -18,6 +47,14 @@ export type { Action, MessageFilters, MessageResponse, MessagesPage, RichMetadat
 export async function fetchTopics(): Promise<string[]> {
   const response = await $fetch('/api/topics');
   return topicsArraySchema.parse(response);
+}
+
+/**
+ * Fetch all distinct tags with type validation
+ */
+export async function fetchTags(): Promise<string[]> {
+  const response = await $fetch('/api/tags');
+  return tagsArraySchema.parse(response);
 }
 
 /**
@@ -39,17 +76,58 @@ export async function fetchMessagesByTopic(
  * Fetch filtered, paginated messages with type validation
  */
 export async function fetchMessages(filters: Partial<MessageFilters> = {}): Promise<MessagesPage> {
-  const query: Record<string, string | number> = {};
-
-  if (filters.topic) query.topic = filters.topic;
-  if (filters.search) query.search = filters.search;
-  if (filters.startDate) query.startDate = filters.startDate;
-  if (filters.endDate) query.endDate = filters.endDate;
-  if (filters.limit !== undefined) query.limit = filters.limit;
-  if (filters.offset !== undefined) query.offset = filters.offset;
-
-  const response = await $fetch('/api/messages', { query });
+  const response = await $fetch('/api/messages', { query: buildFilterQuery(filters) });
   return messagesPageSchema.parse(response);
+}
+
+/**
+ * Delete a single message by id
+ */
+export async function deleteMessage(id: string): Promise<{ deleted: boolean; id: string }> {
+  return await $fetch<{ deleted: boolean; id: string }>(`/api/messages/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+  });
+}
+
+/**
+ * Bulk delete messages by topic, olderThanDays, ids, or all=true
+ */
+export async function deleteMessages(options: {
+  topic?: string;
+  olderThanDays?: number;
+  all?: boolean;
+  ids?: Array<string | number>;
+}): Promise<{ deletedCount: number }> {
+  const query: Record<string, string | number> = {};
+  if (options.topic) query.topic = options.topic;
+  if (options.olderThanDays !== undefined) query.olderThanDays = options.olderThanDays;
+  if (options.all) query.all = 'true';
+
+  const body = options.ids?.length ? { ids: options.ids } : undefined;
+
+  return await $fetch<{ deletedCount: number }>('/api/messages', {
+    method: 'DELETE',
+    query,
+    body,
+  });
+}
+
+/**
+ * Build a downloadable export URL for the active filters
+ */
+export function buildExportUrl(
+  format: 'json' | 'csv',
+  filters: Partial<MessageFilters> = {},
+): string {
+  const params = new URLSearchParams();
+  params.set('format', format);
+
+  const filterQuery = buildFilterQuery({ ...filters, limit: undefined, offset: undefined });
+  for (const [key, value] of Object.entries(filterQuery)) {
+    params.set(key, String(value));
+  }
+
+  return `/api/export?${params.toString()}`;
 }
 
 /**

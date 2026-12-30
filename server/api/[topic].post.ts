@@ -1,4 +1,3 @@
-import { db, schema } from '@nuxthub/db';
 import {
   defineEventHandler,
   getHeader,
@@ -11,8 +10,8 @@ import {
 } from 'h3';
 import { ZodError } from 'zod';
 import { consola } from 'consola';
-import { messageMetadataSchema, messageResponseSchema } from '../schemas/message';
-import { toMessageResponse } from '../utils/messages';
+import { messageMetadataSchema } from '../schemas/message';
+import { persistMessage } from '../utils/ingest';
 import {
   MAX_BODY_BYTES,
   RequestValidationError,
@@ -20,14 +19,14 @@ import {
   extractMetadataFromRequest,
   normalizeQueryKeys,
   normalizeTopic,
+  sendUnauthorized,
   verifyOptionalApiAuth,
 } from '../utils/ntfy';
 
 export default defineEventHandler(async (event: H3Event) => {
   try {
     if (!verifyOptionalApiAuth(event)) {
-      setResponseStatus(event, 401);
-      return { error: 'Unauthorized' };
+      return sendUnauthorized(event);
     }
 
     const rawTopic = getRouterParam(event, 'topic');
@@ -98,26 +97,14 @@ export default defineEventHandler(async (event: H3Event) => {
 
     const validatedMetadata = messageMetadataSchema.parse(metadata);
 
-    const [inserted] = await db.insert(schema.messages).values({
-      topic,
-      message,
-      title: validatedMetadata.title,
-      priority: validatedMetadata.priority,
-      tags: validatedMetadata.tags ? JSON.stringify(validatedMetadata.tags) : null,
-      click: validatedMetadata.click,
-      icon: validatedMetadata.icon,
-      actions: validatedMetadata.actions ? JSON.stringify(validatedMetadata.actions) : null,
-      metadata: validatedMetadata.metadata ? JSON.stringify(validatedMetadata.metadata) : null,
-      event: 'message',
-      createdAt: new Date(),
-    }).returning();
-
-    if (!inserted) {
-      setResponseStatus(event, 500);
-      return { error: 'Failed to retrieve inserted message' };
-    }
-
-    return messageResponseSchema.parse(toMessageResponse(inserted));
+    return await persistMessage(
+      {
+        topic,
+        message,
+        metadata: validatedMetadata,
+      },
+      { event },
+    );
   }
   catch (error) {
     if (error instanceof RequestValidationError) {

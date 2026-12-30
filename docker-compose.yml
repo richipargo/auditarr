@@ -14,8 +14,17 @@ services:
       - NODE_ENV=production
       - HOST=0.0.0.0
       - PORT=3000
-      # Optional token protecting POST /api/{topic}
+      # Optional authentication (Bearer, ?auth=, or Basic auth)
       # - AUDITARR_API_TOKEN=change-me
+      # - AUDITARR_BASIC_USER=admin
+      # - AUDITARR_BASIC_PASSWORD=change-me
+      # - AUDITARR_PROTECT_READS=false
+      # Optional retention pruning (daily at 03:00)
+      # - AUDITARR_RETENTION_DAYS=90
+      # - AUDITARR_MAX_MESSAGES=10000
+      # Optional upstream ntfy relay
+      # - AUDITARR_UPSTREAM_URL=https://ntfy.sh
+      # - AUDITARR_UPSTREAM_TOKEN=
 
 # For production deployments, uncomment the volumes section below
 # and replace the bind mount above with:

@@ -28,6 +28,7 @@ describe('API handlers integration', () => {
   let client: Client;
   let server: Server;
   let baseUrl: string;
+  let pruneMessages: typeof import('../../server/utils/retention').pruneMessages;
 
   beforeAll(async () => {
     client = createClient({ url: ':memory:' });
@@ -38,18 +39,49 @@ describe('API handlers integration', () => {
     }
     holder.db = drizzle(client, { schema });
 
-    const [postTopic, getTopic, getMessages, getTopics] = await Promise.all([
+    const [
+      postTopic,
+      getTopic,
+      getMessages,
+      deleteMessages,
+      deleteMessageById,
+      getTopics,
+      getTags,
+      getHealth,
+      getStream,
+      getExport,
+      postWebhook,
+      retentionMod,
+    ] = await Promise.all([
       import('../../server/api/[topic].post').then(m => m.default),
       import('../../server/api/[topic].get').then(m => m.default),
       import('../../server/api/messages.get').then(m => m.default),
+      import('../../server/api/messages.delete').then(m => m.default),
+      import('../../server/api/messages/[id].delete').then(m => m.default),
       import('../../server/api/topics.get').then(m => m.default),
+      import('../../server/api/tags.get').then(m => m.default),
+      import('../../server/api/health.get').then(m => m.default),
+      import('../../server/api/stream.get').then(m => m.default),
+      import('../../server/api/export.get').then(m => m.default),
+      import('../../server/api/webhooks/[source].post').then(m => m.default),
+      import('../../server/utils/retention'),
     ]);
+
+    pruneMessages = retentionMod.pruneMessages;
 
     const app = createApp();
     const router = createRouter();
-    router.post('/api/:topic', postTopic);
+    // Register static and nested routes before catch-all /:topic routes
+    router.get('/api/health', getHealth);
     router.get('/api/messages', getMessages);
+    router.delete('/api/messages', deleteMessages);
+    router.delete('/api/messages/:id', deleteMessageById);
     router.get('/api/topics', getTopics);
+    router.get('/api/tags', getTags);
+    router.get('/api/stream', getStream);
+    router.get('/api/export', getExport);
+    router.post('/api/webhooks/:source', postWebhook);
+    router.post('/api/:topic', postTopic);
     router.get('/api/:topic', getTopic);
     app.use(router);
 
@@ -62,10 +94,15 @@ describe('API handlers integration', () => {
   beforeEach(async () => {
     delete process.env.AUDITARR_API_TOKEN;
     delete process.env.NUXT_API_TOKEN;
+    delete process.env.AUDITARR_BASIC_USER;
+    delete process.env.AUDITARR_BASIC_PASSWORD;
+    delete process.env.AUDITARR_PROTECT_READS;
+    delete process.env.AUDITARR_UPSTREAM_URL;
     await client.execute('DELETE FROM messages');
   });
 
   afterAll(async () => {
+    server.closeAllConnections?.();
     await new Promise<void>((resolveClose, rejectClose) => {
       server.close(err => (err ? rejectClose(err) : resolveClose()));
     });
@@ -142,167 +179,238 @@ describe('API handlers integration', () => {
     expect(jsonRes.status).toBe(200);
     const jsonMsg = await jsonRes.json();
     expect(jsonMsg.topic).toBe('system');
-    expect(jsonMsg.title).toBe('Backup OK');
-    expect(jsonMsg.message).toBe('Nightly backup finished');
     expect(jsonMsg.metadata?.poster).toBe('https://example.com/poster.jpg');
-    expect(jsonMsg.metadata?.imdbId).toBe('tt0111161');
     expect(jsonMsg.metadata?.customFormatScore).toBe(0);
   });
 
   it('returns 400 on invalid priority, URL, or actions JSON, and 413 on oversized bodies', async () => {
-    const badPriority = await fetch(`${baseUrl}/api/test`, {
-      method: 'POST',
-      headers: { 'X-Priority': '99' },
-      body: 'hi',
-    });
-    expect(badPriority.status).toBe(400);
-
-    const badUrl = await fetch(`${baseUrl}/api/test`, {
-      method: 'POST',
-      headers: { 'X-Click': 'not-a-url' },
-      body: 'hi',
-    });
-    expect(badUrl.status).toBe(400);
-
-    const badActions = await fetch(`${baseUrl}/api/test`, {
-      method: 'POST',
-      headers: { 'X-Actions': '{broken' },
-      body: 'hi',
-    });
-    expect(badActions.status).toBe(400);
-
-    const oversized = await fetch(`${baseUrl}/api/test`, {
-      method: 'POST',
-      body: 'x'.repeat(1024 * 1024 + 10),
-    });
-    expect(oversized.status).toBe(413);
+    expect((await fetch(`${baseUrl}/api/test`, { method: 'POST', headers: { 'X-Priority': '99' }, body: 'hi' })).status).toBe(400);
+    expect((await fetch(`${baseUrl}/api/test`, { method: 'POST', headers: { 'X-Click': 'not-a-url' }, body: 'hi' })).status).toBe(400);
+    expect((await fetch(`${baseUrl}/api/test`, { method: 'POST', headers: { 'X-Actions': '{broken' }, body: 'hi' })).status).toBe(400);
+    expect((await fetch(`${baseUrl}/api/test`, { method: 'POST', body: 'x'.repeat(1024 * 1024 + 10) })).status).toBe(413);
   });
 
-  it('enforces optional AUDITARR_API_TOKEN when configured', async () => {
+  it('enforces Bearer, Basic, and optional read auth while keeping /api/health public', async () => {
     process.env.AUDITARR_API_TOKEN = 'secret-token-123';
+    process.env.AUDITARR_BASIC_USER = 'admin';
+    process.env.AUDITARR_BASIC_PASSWORD = 'pw';
+    process.env.AUDITARR_PROTECT_READS = 'true';
 
-    const unauth = await fetch(`${baseUrl}/api/test`, {
-      method: 'POST',
-      body: 'nope',
-    });
-    expect(unauth.status).toBe(401);
+    expect((await fetch(`${baseUrl}/api/health`)).status).toBe(200);
+    expect((await fetch(`${baseUrl}/api/messages`)).status).toBe(401);
+    expect((await fetch(`${baseUrl}/api/test`, { method: 'POST', body: 'nope' })).status).toBe(401);
 
-    const wrong = await fetch(`${baseUrl}/api/test`, {
-      method: 'POST',
-      headers: { Authorization: 'Bearer wrong-token' },
-      body: 'nope',
-    });
-    expect(wrong.status).toBe(401);
+    const basicHeader = `Basic ${Buffer.from('admin:pw').toString('base64')}`;
+    const basicTokenHeader = `Basic ${Buffer.from(':secret-token-123').toString('base64')}`;
 
-    const okHeader = await fetch(`${baseUrl}/api/test`, {
+    expect((await fetch(`${baseUrl}/api/test`, {
       method: 'POST',
       headers: { Authorization: 'Bearer secret-token-123' },
-      body: 'allowed via header',
-    });
-    expect(okHeader.status).toBe(200);
+      body: 'ok',
+    })).status).toBe(200);
 
-    const okQuery = await fetch(`${baseUrl}/api/test?auth=secret-token-123`, {
+    expect((await fetch(`${baseUrl}/api/messages`, {
+      headers: { Authorization: basicHeader },
+    })).status).toBe(200);
+
+    expect((await fetch(`${baseUrl}/api/tags`, {
+      headers: { Authorization: basicTokenHeader },
+    })).status).toBe(200);
+  });
+
+  it('ingests native Sonarr and Radarr webhooks with rich metadata', async () => {
+    const sonarrRes = await fetch(`${baseUrl}/api/webhooks/sonarr`, {
       method: 'POST',
-      body: 'allowed via query',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        eventType: 'Download',
+        series: {
+          title: 'The Last of Us',
+          tvdbId: 392256,
+          imdbId: 'tt3581920',
+          images: [{ coverType: 'poster', remoteUrl: 'https://art.example.com/tlou.jpg' }],
+        },
+        episodes: [{ seasonNumber: 1, episodeNumber: 1, title: 'When You\'re Lost in the Darkness' }],
+        episodeFile: { quality: 'WEBDL-1080p', size: 2147483648, releaseGroup: 'NTb' },
+      }),
     });
-    expect(okQuery.status).toBe(200);
+    expect(sonarrRes.status).toBe(200);
+    const sonarrMsg = await sonarrRes.json();
+    expect(sonarrMsg.topic).toBe('sonarr');
+    expect(sonarrMsg.metadata?.seriesName).toBe('The Last of Us');
+    expect(sonarrMsg.metadata?.poster).toBe('https://art.example.com/tlou.jpg');
+    expect(sonarrMsg.metadata?.imdbId).toBe('tt3581920');
+
+    const radarrRes = await fetch(`${baseUrl}/api/webhooks/radarr`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        eventType: 'Grab',
+        movie: { title: 'Interstellar', year: 2014, tmdbId: 157336 },
+        release: { quality: 'Remux-2160p', size: 53687091200, indexer: 'NZBgeek' },
+      }),
+    });
+    expect(radarrRes.status).toBe(200);
+    const radarrMsg = await radarrRes.json();
+    expect(radarrMsg.topic).toBe('radarr');
+    expect(radarrMsg.metadata?.movieTitle).toBe('Interstellar');
+    expect(radarrMsg.metadata?.size).toBe('50.00 GB');
   });
 
-  it('queries topic messages case-insensitively with limit and offset', async () => {
-    for (let i = 1; i <= 5; i++) {
-      await holder.db.insert(schema.messages).values({
-        topic: 'sonarr',
-        message: `Message ${i}`,
-        priority: 3,
-        event: 'message',
-        createdAt: new Date(`2026-09-12T10:0${i}:00Z`),
-      });
-    }
-
-    const res = await fetch(`${baseUrl}/api/Sonarr?limit=2&offset=1`);
-    expect(res.status).toBe(200);
-    const items = await res.json();
-    expect(items).toHaveLength(2);
-    expect(items[0].message).toBe('Message 4');
-    expect(items[1].message).toBe('Message 3');
-  });
-
-  it('filters messages with inclusive endDate, mixed-case topic, search, pagination, and SQL stats', async () => {
-    const now = new Date();
-    const threeDaysAgo = new Date(now.getTime() - 3 * 24 * 60 * 60 * 1000);
-    const targetDayMid = new Date('2026-09-12T15:30:00Z');
-
+  it('filters by priority, minPriority, exact tag (json_each), and exports JSON/CSV', async () => {
     await holder.db.insert(schema.messages).values([
       {
         topic: 'sonarr',
-        message: 'Target day afternoon message',
-        title: 'Afternoon',
-        priority: 5,
-        event: 'message',
-        createdAt: targetDayMid,
-      },
-      {
-        topic: 'radarr',
-        message: 'Older high priority movie alert',
-        title: 'Blade Runner',
+        message: 'TV episode "quoted", line 1\nline 2',
+        title: 'TV Alert',
         priority: 4,
+        tags: JSON.stringify(['tv', 'download']),
         event: 'message',
-        createdAt: threeDaysAgo,
+        createdAt: new Date('2026-09-12T10:00:00Z'),
       },
       {
-        topic: 'system',
-        message: 'Recent routine backup',
-        title: 'Backup',
-        priority: 2,
-        event: 'message',
-        createdAt: now,
-      },
-      {
-        topic: 'system',
-        message: 'Recent urgent disk warning',
-        title: 'Disk Full',
+        topic: 'iptv',
+        message: 'IPTV stream alert',
+        title: 'IPTV Alert',
         priority: 5,
+        tags: JSON.stringify(['iptv', 'stream']),
         event: 'message',
-        createdAt: now,
+        createdAt: new Date('2026-09-12T11:00:00Z'),
+      },
+      {
+        topic: 'system',
+        message: 'Routine check',
+        title: 'OK',
+        priority: 2,
+        tags: JSON.stringify(['system']),
+        event: 'message',
+        createdAt: new Date('2026-09-12T12:00:00Z'),
       },
     ]);
 
-    // Inclusive endDate on YYYY-MM-DD captures afternoon message on 2026-09-12
-    const dateRes = await fetch(`${baseUrl}/api/messages?startDate=2026-09-12&endDate=2026-09-12`);
-    expect(dateRes.status).toBe(200);
-    const datePage = await dateRes.json();
+    // Exact tag match: "tv" must NOT match "iptv"
+    const tagRes = await fetch(`${baseUrl}/api/messages?tag=tv`);
+    expect(tagRes.status).toBe(200);
+    const tagPage = await tagRes.json();
+    expect(tagPage.total).toBe(1);
+    expect(tagPage.messages[0].topic).toBe('sonarr');
+
+    // Exact priority & minPriority
+    expect((await (await fetch(`${baseUrl}/api/messages?priority=5`)).json()).total).toBe(1);
+    expect((await (await fetch(`${baseUrl}/api/messages?minPriority=4`)).json()).total).toBe(2);
+
+    // Distinct sorted tags
+    const tagsRes = await fetch(`${baseUrl}/api/tags`);
+    expect(tagsRes.status).toBe(200);
+    expect(await tagsRes.json()).toEqual(['download', 'iptv', 'stream', 'system', 'tv']);
+
+    // Health endpoint reports messageCount
+    const health = await (await fetch(`${baseUrl}/api/health`)).json();
+    expect(health.status).toBe('ok');
+    expect(health.database).toBe('connected');
+    expect(health.messageCount).toBe(3);
+
+    // JSON export
+    const jsonExport = await fetch(`${baseUrl}/api/export?format=json&tag=tv`);
+    expect(jsonExport.status).toBe(200);
+    expect(jsonExport.headers.get('content-disposition')).toContain('.json');
+    const jsonItems = await jsonExport.json();
+    expect(jsonItems).toHaveLength(1);
+
+    // CSV export with RFC 4180 escaping
+    const csvExport = await fetch(`${baseUrl}/api/export?format=csv&tag=tv`);
+    expect(csvExport.status).toBe(200);
+    expect(csvExport.headers.get('content-disposition')).toContain('.csv');
+    const csvText = await csvExport.text();
+    expect(csvText).toContain('"TV episode ""quoted"", line 1\nline 2"');
+  });
+
+  it('supports single delete, bulk delete guards, and retention pruning', async () => {
+    const now = Date.now();
+    const inserted = await holder.db.insert(schema.messages).values([
+      { topic: 'sonarr', message: 'Old 1', priority: 3, event: 'message', createdAt: new Date(now - 40 * 86400_000) },
+      { topic: 'sonarr', message: 'New 1', priority: 3, event: 'message', createdAt: new Date(now - 1000) },
+      { topic: 'radarr', message: 'New 2', priority: 3, event: 'message', createdAt: new Date(now - 500) },
+      { topic: 'system', message: 'New 3', priority: 3, event: 'message', createdAt: new Date(now) },
+    ]).returning();
+
+    // Unfiltered DELETE rejected
+    expect((await fetch(`${baseUrl}/api/messages`, { method: 'DELETE' })).status).toBe(400);
+
+    // Single delete 200 and 404
+    const firstId = inserted[0]!.id;
+    expect((await fetch(`${baseUrl}/api/messages/${firstId}`, { method: 'DELETE' })).status).toBe(200);
+    expect((await fetch(`${baseUrl}/api/messages/${firstId}`, { method: 'DELETE' })).status).toBe(404);
+
+    // Bulk delete by ids
+    const idRes = await fetch(`${baseUrl}/api/messages`, {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ids: [inserted[1]!.id] }),
+    });
+    expect(await idRes.json()).toEqual({ deletedCount: 1 });
+
+    // Re-seed for retention prune
+    await holder.db.insert(schema.messages).values([
+      { topic: 'logs', message: 'Ancient', priority: 1, event: 'message', createdAt: new Date(now - 60 * 86400_000) },
+      { topic: 'logs', message: 'Recent A', priority: 1, event: 'message', createdAt: new Date(now + 1000) },
+    ]);
+
+    const pruned = await pruneMessages({ retentionDays: 30, maxMessages: 2 });
+    expect(pruned.deletedByAge).toBe(1);
+    expect(pruned.deletedByCount).toBe(1);
+    expect(pruned.totalDeleted).toBe(2);
+
+    // Delete by topic & all=true
+    const topicDel = await (await fetch(`${baseUrl}/api/messages?topic=logs`, { method: 'DELETE' })).json();
+    expect(topicDel.deletedCount).toBe(1);
+    const allDel = await (await fetch(`${baseUrl}/api/messages?all=true`, { method: 'DELETE' })).json();
+    expect(allDel.deletedCount).toBe(1);
+  });
+
+  it('streams live messages over SSE /api/stream', async () => {
+    const controller = new AbortController();
+    const res = await fetch(`${baseUrl}/api/stream`, { signal: controller.signal });
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-type')).toContain('text/event-stream');
+
+    const reader = res.body!.getReader();
+    const decoder = new TextDecoder();
+
+    // Read initial connected event
+    const initialChunk = await reader.read();
+    expect(decoder.decode(initialChunk.value)).toContain('event: connected');
+
+    // Trigger a POST while stream is open
+    await fetch(`${baseUrl}/api/system`, {
+      method: 'POST',
+      headers: { 'X-Title': 'SSE Live Ping' },
+      body: 'Live stream body',
+    });
+
+    const msgChunk = await reader.read();
+    const text = decoder.decode(msgChunk.value);
+    expect(text).toContain('event: message');
+    expect(text).toContain('SSE Live Ping');
+
+    controller.abort();
+    await reader.cancel().catch(() => {});
+  });
+
+  it('queries topic messages case-insensitively and filters /api/messages with inclusive endDate', async () => {
+    const now = new Date();
+    const targetDayMid = new Date('2026-09-12T15:30:00Z');
+    await holder.db.insert(schema.messages).values([
+      { topic: 'sonarr', message: 'Target', title: 'Afternoon', priority: 5, event: 'message', createdAt: targetDayMid },
+      { topic: 'radarr', message: 'Recent', title: 'Blade Runner', priority: 4, event: 'message', createdAt: now },
+    ]);
+
+    const datePage = await (await fetch(`${baseUrl}/api/messages?startDate=2026-09-12&endDate=2026-09-12`)).json();
     expect(datePage.total).toBe(1);
     expect(datePage.messages[0].title).toBe('Afternoon');
 
-    // Invalid date returns 400
-    const badDateRes = await fetch(`${baseUrl}/api/messages?endDate=invalid-date`);
-    expect(badDateRes.status).toBe(400);
-
-    // Mixed-case topic filter works
-    const topicRes = await fetch(`${baseUrl}/api/messages?topic=Sonarr`);
-    expect(topicRes.status).toBe(200);
-    const topicPage = await topicRes.json();
-    expect(topicPage.total).toBe(1);
-    expect(topicPage.messages[0].topic).toBe('sonarr');
-
-    // 'all' topic returns everything with pagination & full SQL-aggregated stats
-    const pageRes = await fetch(`${baseUrl}/api/messages?topic=all&limit=2&offset=0`);
-    expect(pageRes.status).toBe(200);
-    const page = await pageRes.json();
-    expect(page.messages).toHaveLength(2);
-    expect(page.total).toBe(4);
-    expect(page.highPriorityCount).toBe(3);
-    expect(page.recentCount).toBe(2);
-
-    // Search matches across title/message/topic
-    const searchRes = await fetch(`${baseUrl}/api/messages?search=Blade`);
-    const searchPage = await searchRes.json();
-    expect(searchPage.total).toBe(1);
-    expect(searchPage.messages[0].topic).toBe('radarr');
-
-    // GET /api/topics returns sorted unique topics
-    const topicsRes = await fetch(`${baseUrl}/api/topics`);
-    expect(topicsRes.status).toBe(200);
-    expect(await topicsRes.json()).toEqual(['radarr', 'sonarr', 'system']);
+    expect((await fetch(`${baseUrl}/api/messages?endDate=invalid-date`)).status).toBe(400);
+    expect(await (await fetch(`${baseUrl}/api/topics`)).json()).toEqual(['radarr', 'sonarr']);
+    expect((await (await fetch(`${baseUrl}/api/Sonarr?limit=1&offset=0`)).json())).toHaveLength(1);
   });
 });

@@ -116,4 +116,16 @@ describe('MessageModal', () => {
 
     expect(emitted()['update:modelValue']).toEqual([[false]]);
   });
+
+  it('requires two-step confirmation before emitting delete', async () => {
+    const { emitted } = renderModal();
+    const deleteBtn = await screen.findByRole('button', { name: 'Delete' });
+    await fireEvent.click(deleteBtn);
+
+    expect(emitted().delete).toBeUndefined();
+    const confirmBtn = await screen.findByRole('button', { name: 'Confirm delete' });
+    await fireEvent.click(confirmBtn);
+
+    expect(emitted().delete).toEqual([['123-abc']]);
+  });
 });
