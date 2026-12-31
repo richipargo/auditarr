@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.4.0](https://github.com/richipargo/auditarr/compare/v1.3.0...v1.4.0) (2026-12-31)
+
+
+### Features
+
+* **relay:** add Apprise API relay for urgent/critical notifications ([db68274](https://github.com/richipargo/auditarr/commit/db68274a784047b407184407c0242cd971fbacda))
+
 ## [1.3.0](https://github.com/richipargo/auditarr/compare/v1.2.0...v1.3.0) (2026-12-30)
 
 
