@@ -157,4 +157,30 @@ describe('messages page', () => {
       expect(apiMocks.acknowledgeMessages).toHaveBeenCalledWith({ acknowledged: true, ids: ['1'] });
     });
   });
+
+  it('hides bulk Acknowledge button when only default or lower priority messages are selected', async () => {
+    apiMocks.fetchMessages.mockResolvedValue(makePage({
+      messages: [
+        {
+          id: '2',
+          topic: 'system',
+          title: 'Daily Backup',
+          message: 'Backup finished cleanly',
+          priority: 3,
+          tags: ['backup'],
+          event: 'message',
+          time: new Date('2026-09-12T10:00:00Z').toISOString(),
+        },
+      ],
+    }));
+
+    wrapper = await mountSuspended(MessagesPageView, { attachTo: document.body });
+    expect(await screen.findByText('Daily Backup')).toBeTruthy();
+
+    const rowCheckbox = (await screen.findAllByLabelText('Select message'))[0]!;
+    await fireEvent.click(rowCheckbox);
+    expect(await screen.findByText('1 selected')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Delete selected' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Acknowledge' })).toBeNull();
+  });
 });

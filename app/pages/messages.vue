@@ -388,6 +388,7 @@
                 Clear selection
               </UButton>
               <UButton
+                v-if="selectedAcknowledgeableIds.length > 0"
                 color="neutral"
                 variant="outline"
                 size="xs"
@@ -545,6 +546,12 @@ const liveEnabled = ref(true);
 const sseState = ref<'connected' | 'connecting' | 'reconnecting' | 'paused'>('paused');
 const confirmingClearTopic = ref(false);
 const selectedIds = ref<string[]>([]);
+const selectedAcknowledgeableIds = computed(() => {
+  const selectedSet = new Set(selectedIds.value);
+  return messages.value
+    .filter(m => selectedSet.has(m.id) && m.priority >= 4 && !m.acknowledgedAt)
+    .map(m => m.id);
+});
 const confirmingBulkDelete = ref(false);
 const highlightedIds = ref<string[]>([]);
 const nowMs = ref(Date.now());
@@ -841,7 +848,7 @@ const handleAcknowledgeMessage = async (id: string, acknowledged: boolean) => {
 };
 
 const handleBulkAcknowledge = async () => {
-  const idsToAck = [...selectedIds.value];
+  const idsToAck = [...selectedAcknowledgeableIds.value];
   if (idsToAck.length === 0) return;
   try {
     const count = await acknowledgeBulk({ ids: idsToAck, acknowledged: true }, getFilterParams());

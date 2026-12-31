@@ -628,6 +628,7 @@
             {{ copied ? 'Copied' : 'Copy' }}
           </UButton>
           <UButton
+            v-if="canAcknowledge"
             color="neutral"
             variant="ghost"
             size="sm"
@@ -713,6 +714,8 @@ const isOpen = computed({
   get: () => props.modelValue,
   set: value => emit('update:modelValue', value),
 });
+
+const canAcknowledge = computed(() => props.message.priority >= 4);
 
 const failedImages = ref<Set<string>>(new Set());
 const runningActionIndex = ref<number | null>(null);

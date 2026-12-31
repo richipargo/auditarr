@@ -864,11 +864,17 @@ describe('API handlers integration', () => {
 
     const id1 = String(inserted[0]!.id);
     const id2 = String(inserted[1]!.id);
+    const id3 = String(inserted[2]!.id);
 
-    // Validation & 404
+    // Validation, priority guard, & 404
     expect((await fetch(`${baseUrl}/api/messages/not-an-id`, { method: 'PATCH' })).status).toBe(400);
     expect((await fetch(`${baseUrl}/api/messages/999999`, { method: 'PATCH' })).status).toBe(404);
     expect((await fetch(`${baseUrl}/api/messages/${id1}`, { method: 'PATCH', body: '{bad' })).status).toBe(400);
+    expect((await fetch(`${baseUrl}/api/messages/${id3}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ acknowledged: true }),
+    })).status).toBe(400);
     expect((await fetch(`${baseUrl}/api/messages`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
@@ -899,9 +905,10 @@ describe('API handlers integration', () => {
     controller.abort();
     await reader.cancel().catch(() => {});
 
-    // Filter by acknowledged status
+    // Filter by acknowledged status (unacknowledged = priority >= 4 only)
     const unackPage = await (await fetch(`${baseUrl}/api/messages?acknowledged=false`)).json();
-    expect(unackPage.total).toBe(2);
+    expect(unackPage.total).toBe(1);
+    expect(unackPage.messages[0].id).toBe(id2);
     const ackPage = await (await fetch(`${baseUrl}/api/messages?acknowledged=true`)).json();
     expect(ackPage.total).toBe(1);
     expect(ackPage.messages[0].id).toBe(id1);
@@ -914,11 +921,11 @@ describe('API handlers integration', () => {
     expect(statsAfterOne.summary.unacknowledgedUrgentCount).toBe(0);
     expect(statsAfterOne.recentHighPriority.map((m: { id: string }) => m.id)).toEqual([id2]);
 
-    // Bulk acknowledge remaining high-priority alerts (state guard skips already-acked id1)
+    // Bulk acknowledge with all: true still skips priority <= 3 and already-acked id1
     const bulkRes = await (await fetch(`${baseUrl}/api/messages`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ acknowledged: true, minPriority: 4 }),
+      body: JSON.stringify({ acknowledged: true, all: true }),
     })).json();
     expect(bulkRes.updatedCount).toBe(1);
 

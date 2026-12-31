@@ -68,6 +68,7 @@ export function buildMessageFilterConditions(filters: MessageFilterInput): SQL[]
     conditions.push(isNotNull(schema.messages.acknowledgedAt));
   }
   else if (filters.acknowledged === false) {
+    conditions.push(gte(schema.messages.priority, 4));
     conditions.push(isNull(schema.messages.acknowledgedAt));
   }
 

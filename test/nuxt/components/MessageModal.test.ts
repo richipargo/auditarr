@@ -380,15 +380,22 @@ describe('MessageModal', () => {
     expect(emitted()['filter-tag']).toEqual([['tv']]);
   });
 
-  it('supports acknowledging and reopening alerts and displays ACK metadata', async () => {
-    const { emitted, unmount } = renderModal();
+  it('supports acknowledging and reopening high/urgent alerts and hides Acknowledge for default or lower priority', async () => {
+    for (const priority of [1, 2, 3]) {
+      const { unmount } = renderModal({ priority });
+      await screen.findByRole('button', { name: 'Copy' });
+      expect(screen.queryByRole('button', { name: 'Acknowledge' })).toBeNull();
+      unmount();
+    }
+
+    const { emitted, unmount } = renderModal({ priority: 4 });
     const ackBtn = await screen.findByRole('button', { name: 'Acknowledge' });
     await fireEvent.click(ackBtn);
     expect(emitted().acknowledge).toEqual([['123-abc', true]]);
     unmount();
 
     const ackedAt = new Date('2024-01-15T11:30:00Z').toISOString();
-    const { emitted: emittedAcked } = renderModal({ acknowledgedAt: ackedAt });
+    const { emitted: emittedAcked } = renderModal({ priority: 5, acknowledgedAt: ackedAt });
     expect((await screen.findAllByText('ACK')).length).toBeGreaterThan(0);
     expect((await screen.findAllByText('Acknowledged')).length).toBeGreaterThan(0);
 

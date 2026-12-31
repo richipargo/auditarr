@@ -55,6 +55,10 @@ export default defineEventHandler(async (event: H3Event) => {
       return { error: 'Specify ids, topic, minPriority, or all=true to update messages' };
     }
 
+    if (acknowledged) {
+      conditions.push(gte(schema.messages.priority, minPriority !== undefined ? Math.max(4, minPriority) : 4));
+    }
+
     conditions.push(
       acknowledged ? isNull(schema.messages.acknowledgedAt) : isNotNull(schema.messages.acknowledgedAt),
     );

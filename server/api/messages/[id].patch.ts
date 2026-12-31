@@ -44,6 +44,22 @@ export default defineEventHandler(async (event: H3Event) => {
       acknowledged = parsedBody.data.acknowledged;
     }
 
+    const [existing] = await db
+      .select({ id: schema.messages.id, priority: schema.messages.priority })
+      .from(schema.messages)
+      .where(eq(schema.messages.id, numericId))
+      .limit(1);
+
+    if (!existing) {
+      setResponseStatus(event, 404);
+      return { error: 'Message not found' };
+    }
+
+    if (acknowledged && existing.priority < 4) {
+      setResponseStatus(event, 400);
+      return { error: 'Only high and urgent (priority 4-5) notifications can be acknowledged' };
+    }
+
     const [updated] = await db
       .update(schema.messages)
       .set({ acknowledgedAt: acknowledged ? new Date() : null })
