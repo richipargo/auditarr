@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.4.1](https://github.com/richipargo/auditarr/compare/v1.4.0...v1.4.1) (2026-12-31)
+
+
+### Bug Fixes
+
+* **alerts:** restrict acknowledgment to high and urgent notifications ([1e89458](https://github.com/richipargo/auditarr/commit/1e89458fab2239519a575051ce0506cc9b20a593))
+* **deps:** upgrade vue-router to v5 to resolve Volar plugin warning ([9cb5591](https://github.com/richipargo/auditarr/commit/9cb55910974350c8b1d9bf3f849b126bb9100e7d))
+
 ## [1.4.0](https://github.com/richipargo/auditarr/compare/v1.3.0...v1.4.0) (2026-12-31)
 
 
