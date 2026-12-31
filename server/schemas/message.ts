@@ -219,7 +219,7 @@ export const topicMessagesQuerySchema = z.object({
 });
 
 // Priority name mapping
-export const priorityNameSchema = z.enum(['min', 'low', 'default', 'high', 'urgent', 'max']);
+export const priorityNameSchema = z.enum(['min', 'low', 'default', 'high', 'urgent', 'critical', 'max']);
 
 // Dashboard analytics schemas
 export const dashboardRangeSchema = z.enum(['24h', '7d', '30d', 'all']).default('7d');

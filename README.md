@@ -200,7 +200,18 @@ Response shape:
 | `AUDITARR_UPSTREAM_USER` | _(unset)_ | Optional Basic auth username for upstream ntfy |
 | `AUDITARR_UPSTREAM_PASSWORD` | _(unset)_ | Optional Basic auth password for upstream ntfy |
 | `AUDITARR_UPSTREAM_TOPICS` | _(all)_ | Comma-separated topic allowlist for relay |
+| `AUDITARR_UPSTREAM_MIN_PRIORITY` | `0` | Minimum priority (`0`–`5` or `min`/`low`/`default`/`high`/`urgent`/`critical`) for upstream ntfy relay (`0` = all) |
 | `AUDITARR_UPSTREAM_TIMEOUT_MS` | `5000` | Upstream relay timeout in milliseconds |
+| `AUDITARR_APPRISE_URL` | _(unset)_ | Optional Apprise API base URL (or full `/notify` / `/notify/{key}` endpoint) to relay alerts |
+| `AUDITARR_APPRISE_KEY` | _(unset)_ | Optional Apprise stateful config key (appends `/notify/{key}`) |
+| `AUDITARR_APPRISE_URLS` | _(unset)_ | Optional stateless Apprise target URL(s) passed in JSON body as `urls` |
+| `AUDITARR_APPRISE_TAG` | _(unset)_ | Optional Apprise tag filter passed in JSON body as `tag` |
+| `AUDITARR_APPRISE_TOKEN` | _(unset)_ | Optional Bearer token for Apprise API |
+| `AUDITARR_APPRISE_USER` | _(unset)_ | Optional Basic auth username for Apprise API |
+| `AUDITARR_APPRISE_PASSWORD` | _(unset)_ | Optional Basic auth password for Apprise API |
+| `AUDITARR_APPRISE_TOPICS` | _(all)_ | Comma-separated topic allowlist for Apprise relay |
+| `AUDITARR_APPRISE_MIN_PRIORITY` | `5` | Minimum priority to relay to Apprise (`5` = urgent/critical only; `0`/`all` = all) |
+| `AUDITARR_APPRISE_TIMEOUT_MS` | `5000` | Apprise relay timeout in milliseconds |
 
 ### Database & Quality Commands
 

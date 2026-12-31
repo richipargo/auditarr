@@ -15,6 +15,7 @@ const PRIORITY_MAP: Record<string, number> = {
   default: 3,
   high: 4,
   urgent: 5,
+  critical: 5,
   max: 5,
 };
 

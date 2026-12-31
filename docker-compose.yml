@@ -26,6 +26,11 @@ services:
       # - AUDITARR_UPSTREAM_URL=https://ntfy.sh
       # - AUDITARR_UPSTREAM_TOKEN=
       # - AUDITARR_UPSTREAM_MIN_PRIORITY=4
+      # Optional Apprise API relay (defaults to urgent/critical priority 5 only)
+      # - AUDITARR_APPRISE_URL=http://apprise:8000
+      # - AUDITARR_APPRISE_KEY=ops
+      # - AUDITARR_APPRISE_URLS=discord://webhook_id/webhook_token
+      # - AUDITARR_APPRISE_MIN_PRIORITY=5
 
 # For production deployments, uncomment the volumes section below
 # and replace the bind mount above with:

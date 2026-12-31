@@ -115,6 +115,26 @@ describe('API handlers integration', () => {
     delete process.env.AUDITARR_UPSTREAM_URL;
     delete process.env.AUDITARR_UPSTREAM_MIN_PRIORITY;
     delete process.env.NUXT_UPSTREAM_MIN_PRIORITY;
+    delete process.env.AUDITARR_APPRISE_URL;
+    delete process.env.NUXT_APPRISE_URL;
+    delete process.env.AUDITARR_APPRISE_KEY;
+    delete process.env.NUXT_APPRISE_KEY;
+    delete process.env.AUDITARR_APPRISE_URLS;
+    delete process.env.NUXT_APPRISE_URLS;
+    delete process.env.AUDITARR_APPRISE_TAG;
+    delete process.env.NUXT_APPRISE_TAG;
+    delete process.env.AUDITARR_APPRISE_TOKEN;
+    delete process.env.NUXT_APPRISE_TOKEN;
+    delete process.env.AUDITARR_APPRISE_USER;
+    delete process.env.NUXT_APPRISE_USER;
+    delete process.env.AUDITARR_APPRISE_PASSWORD;
+    delete process.env.NUXT_APPRISE_PASSWORD;
+    delete process.env.AUDITARR_APPRISE_TOPICS;
+    delete process.env.NUXT_APPRISE_TOPICS;
+    delete process.env.AUDITARR_APPRISE_MIN_PRIORITY;
+    delete process.env.NUXT_APPRISE_MIN_PRIORITY;
+    delete process.env.AUDITARR_APPRISE_TIMEOUT_MS;
+    delete process.env.NUXT_APPRISE_TIMEOUT_MS;
     delete process.env.APP_VERSION;
     await client.execute('DELETE FROM messages');
   });
@@ -918,5 +938,70 @@ describe('API handlers integration', () => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ ids: [Number(id1)], acknowledged: true }),
     })).status).toBe(401);
+  });
+
+  it('relays only urgent/critical alerts to Apprise API and honors loop guard', async () => {
+    const received: Array<{ url?: string; headers: Record<string, string | string[] | undefined>; body: string }> = [];
+    const appriseServer = createServer((req, res) => {
+      const chunks: Buffer[] = [];
+      req.on('data', chunk => chunks.push(chunk));
+      req.on('end', () => {
+        received.push({
+          url: req.url,
+          headers: req.headers,
+          body: Buffer.concat(chunks).toString('utf8'),
+        });
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end('{}');
+      });
+    });
+
+    await new Promise<void>(resolveListen => appriseServer.listen(0, '127.0.0.1', resolveListen));
+    try {
+      const { port } = appriseServer.address() as AddressInfo;
+      process.env.AUDITARR_APPRISE_URL = `http://127.0.0.1:${port}`;
+      process.env.AUDITARR_APPRISE_KEY = 'ops';
+
+      // Priority 4 (high) should NOT relay under default threshold (5)
+      const highRes = await fetch(`${baseUrl}/api/sonarr`, {
+        method: 'POST',
+        headers: { 'X-Priority': 'high', 'X-Title': 'Episode Grabbed' },
+        body: 'Queued for download',
+      });
+      expect(highRes.status).toBe(200);
+      expect(received).toHaveLength(0);
+
+      // Priority critical (5) SHOULD relay to /notify/ops
+      const critRes = await fetch(`${baseUrl}/api/radarr`, {
+        method: 'POST',
+        headers: { 'X-Priority': 'critical', 'X-Title': 'Import Failed' },
+        body: 'Disk full on /media',
+      });
+      expect(critRes.status).toBe(200);
+      expect(received).toHaveLength(1);
+      expect(received[0]?.url).toBe('/notify/ops');
+      expect(received[0]?.headers['x-auditarr-relayed']).toBe('1');
+      expect(JSON.parse(received[0]!.body)).toEqual({
+        title: '[radarr] Import Failed',
+        body: 'Disk full on /media',
+        type: 'failure',
+        format: 'text',
+      });
+
+      // Loop guard skips already-relayed critical notifications
+      const loopedRes = await fetch(`${baseUrl}/api/radarr`, {
+        method: 'POST',
+        headers: { 'X-Priority': '5', 'X-AuditArr-Relayed': '1', 'X-Title': 'Relayed Critical' },
+        body: 'Should not loop',
+      });
+      expect(loopedRes.status).toBe(200);
+      expect(received).toHaveLength(1);
+    }
+    finally {
+      appriseServer.closeAllConnections?.();
+      await new Promise<void>((resolveClose, rejectClose) => {
+        appriseServer.close(err => (err ? rejectClose(err) : resolveClose()));
+      });
+    }
   });
 });

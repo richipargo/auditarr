@@ -8,7 +8,7 @@ import {
 } from '../schemas/message';
 import { toMessageResponse } from './messages';
 import { publishLiveEvent } from './eventBus';
-import { RELAY_HEADER, relayToUpstreamNtfy } from './relay';
+import { RELAY_HEADER, relayMessage } from './relay';
 
 export interface PersistMessageInput {
   topic: string;
@@ -44,7 +44,7 @@ export async function persistMessage(
 
   const alreadyRelayed = options.event ? getHeader(options.event, RELAY_HEADER) === '1' : false;
   if (!options.skipRelay && !alreadyRelayed) {
-    await relayToUpstreamNtfy(persisted, { event: options.event });
+    await relayMessage(persisted, { event: options.event });
   }
 
   return persisted;

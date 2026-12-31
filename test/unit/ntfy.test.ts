@@ -46,6 +46,7 @@ describe('parsePriority', () => {
     expect(parsePriority('default')).toBe(3);
     expect(parsePriority('High')).toBe(4);
     expect(parsePriority('urgent')).toBe(5);
+    expect(parsePriority('critical')).toBe(5);
     expect(parsePriority('max')).toBe(5);
   });
 
@@ -58,7 +59,7 @@ describe('parsePriority', () => {
   });
 
   it('rejects invalid priorities', () => {
-    expect(() => parsePriority('critical')).toThrow(RequestValidationError);
+    expect(() => parsePriority('invalid')).toThrow(RequestValidationError);
     expect(() => parsePriority('3.5')).toThrow(RequestValidationError);
     expect(() => parsePriority(2.5)).toThrow(RequestValidationError);
   });
